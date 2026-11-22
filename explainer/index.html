@@ -1,0 +1,579 @@
+<title>Jak działa BDH</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with figures that break out wider; three chapters: concept -> comparison -> math. */
+:root {
+  --bg: #f3f6f7;          /* cool paper */
+  --surface: #ffffff;
+  --fg: #13202a;
+  --muted: #566875;
+  --line: #d3dce1;
+  --belief: #0b7a83;      /* x: neuron belief (teal) */
+  --belief-soft: #d5edef;
+  --spike: #b86b0a;       /* y: spike / Hebbian write (amber) */
+  --spike-soft: #f6e6cf;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.85rem; --step-0: 1.0625rem; --step-1: 1.3rem; --step-2: 1.75rem; --step-3: clamp(2.2rem, 5vw, 3.4rem);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151b; --surface: #151f27; --fg: #e3ebef; --muted: #93a5b1; --line: #26343e;
+    --belief: #4cc2c9; --belief-soft: #12363b; --spike: #f0a845; --spike-soft: #3d2c12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151b; --surface: #151f27; --fg: #e3ebef; --muted: #93a5b1; --line: #26343e;
+  --belief: #4cc2c9; --belief-soft: #12363b; --spike: #f0a845; --spike-soft: #3d2c12; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: var(--step-0); line-height: 1.6; }
+.page { max-width: 1040px; margin: 0 auto; padding-block: 2.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 4.5rem; }
+.col { max-width: 68ch; display: flex; flex-direction: column; gap: 1rem; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.12; }
+h1 { font-size: var(--step-3); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: var(--step-2); font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: var(--step-1); font-weight: 500; }
+p { margin: 0; }
+a { color: var(--belief); }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--belief); outline-offset: 2px; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: var(--step-1); line-height: 1.5; max-width: 60ch; }
+.muted { color: var(--muted); }
+.small { font-size: var(--step--1); }
+.x { color: var(--belief); font-weight: 600; }
+.y { color: var(--spike); font-weight: 600; }
+code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+header.hero { display: flex; flex-direction: column; gap: 1.1rem; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; font-size: var(--step--1); font-family: var(--font-mono); }
+nav.toc a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+section.chapter { display: flex; flex-direction: column; gap: 2rem; }
+.chapter-head { display: flex; flex-direction: column; gap: 0.5rem; border-top: 2px solid var(--fg); padding-top: 1rem; }
+.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1.5rem; }
+.idea { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.idea h3 { font-size: var(--step-0); font-family: var(--font-body); font-weight: 600; }
+.idea .glyph { height: 64px; }
+
+/* demo */
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--step--1); color: var(--muted); min-width: 0; }
+.field.grow { flex: 1 1 260px; }
+select, input[type="text"] { font: inherit; font-size: var(--step--1); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.6rem; min-width: 0; }
+input[type="range"] { accent-color: var(--spike); width: 160px; }
+button { font: inherit; font-size: var(--step--1); font-weight: 500; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.85rem; cursor: pointer; }
+button:hover { border-color: var(--fg); }
+button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tokens { display: flex; flex-wrap: wrap; gap: 0.3rem; font-family: var(--font-mono); font-size: var(--step--1); }
+.tok { padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.tok.read { color: var(--fg); }
+.tok.now { background: var(--belief); border-color: var(--belief); color: var(--bg); }
+.tok.next { border-style: dashed; border-color: var(--spike); color: var(--spike); }
+.panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem; }
+.pane { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.pane h4 { margin: 0; font-size: var(--step--1); font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+#neurons svg, #matrix-wrap canvas { display: block; width: 100%; height: auto; }
+.preds { display: flex; flex-direction: column; gap: 0.4rem; }
+.pred { display: grid; grid-template-columns: 7.5em 1fr 3.5em; gap: 0.5rem; align-items: center; font-family: var(--font-mono); font-size: var(--step--1); }
+.pred .bar { height: 10px; border-radius: 3px; background: var(--spike-soft); position: relative; overflow: hidden; }
+.pred .bar span { position: absolute; inset: 0 auto 0 0; background: var(--spike); }
+.pred .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.pred.hit .w { color: var(--spike); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: var(--step--1); color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.35em; vertical-align: -1px; }
+.status { font-size: var(--step--1); color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { border-left: 3px solid var(--spike); padding-left: 0.9rem; }
+
+/* diagrams */
+.figure { display: flex; flex-direction: column; gap: 0.6rem; }
+.scroll-x { overflow-x: auto; }
+.diagram text { font-family: var(--font-mono); font-size: 13px; fill: var(--fg); }
+.diagram .lbl { fill: var(--muted); font-size: 11.5px; }
+.diagram .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.diagram .box-x { fill: var(--belief-soft); stroke: var(--belief); }
+.diagram .box-y { fill: var(--spike-soft); stroke: var(--spike); }
+.diagram .wire { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+.diagram .wire-x { stroke: var(--belief); }
+.diagram .wire-y { stroke: var(--spike); stroke-dasharray: 5 4; }
+.diagram .ah { fill: var(--muted); }
+
+/* comparison */
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 1rem; }
+.state { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.state.bdh { border-color: var(--belief); }
+.state h3 { font-size: var(--step-0); font-family: var(--font-body); font-weight: 600; }
+.state svg { width: 100%; height: 90px; display: block; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: var(--step--1); min-width: 720px; }
+th, td { text-align: left; vertical-align: top; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--line); }
+thead th { font-family: var(--font-mono); font-weight: 500; color: var(--muted); letter-spacing: 0.03em; }
+td.bdh, th.bdh { background: var(--belief-soft); }
+tbody th { font-weight: 600; }
+
+/* math */
+.math-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; overflow-x: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+.eqrow { display: grid; grid-template-columns: minmax(0, 1fr) 13ch; gap: 1rem; align-items: center; }
+.eqrow .tag { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+@media (max-width: 560px) { .eqrow { grid-template-columns: 1fr; gap: 0; } }
+.notation { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; font-size: var(--step--1); }
+.notation dt { font-family: var(--font-mono); }
+.notation dd { margin: 0; color: var(--muted); }
+mjx-container { color: var(--fg); }
+mjx-container[display="true"] { margin: 0.2rem 0 !important; }
+.callout { background: var(--belief-soft); border-radius: var(--radius); padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--step--1); color: var(--muted); display: flex; flex-direction: column; gap: 0.4rem; }
+@media (prefers-reduced-motion: no-preference) { .tok, .pred .bar span { transition: all 0.25s ease-out; } }
+</style>
+
+<div class="page">
+  <header class="hero" id="top">
+    <span class="eyebrow">Baby Dragon Hatchling · Kosowski i in., 2025 · arXiv:2509.26507</span>
+    <h1>Jak działa BDH</h1>
+    <p class="lead">BDH to model językowy zbudowany jak sieć neuronów. Wiedzę z treningu trzyma w stałych połączeniach, a to, co właśnie przeczytał, zapisuje w <span class="y">synapsach</span>, które wzmacniają się, gdy dwa neurony zapalą się jeden po drugim.</p>
+    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Koncepcja</a><a href="#porownanie">2. Porównanie z RNN i Transformerem</a><a href="#matematyka">3. Matematyka</a></nav>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="chapter" id="koncepcja">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 1</span><h2>Koncepcja</h2></div>
+
+    <div class="ideas">
+      <div class="idea">
+        <svg class="glyph" viewBox="0 0 160 64" role="img" aria-label="Rząd neuronów, z których zapalone są tylko trzy">
+          <g id="glyph-neurons"></g>
+        </svg>
+        <h3>Dużo neuronów, mało naraz</h3>
+        <p>Model ma tysiące neuronów (w naszym eksperymencie 4096, w pracy do 65 536). Ich aktywności są <span class="x">dodatnie</span> i rzadkie: przy danym znaku pracuje zwykle kilka procent z nich. Aktywność neuronu czyta się jak przekonanie „ten fakt zachodzi, z taką siłą”.</p>
+      </div>
+      <div class="idea">
+        <svg class="glyph" viewBox="0 0 160 64" role="img" aria-label="Wagi wolne jako stała linia, wagi szybkie jako linia, która skacze w trakcie czytania">
+          <line x1="8" y1="20" x2="152" y2="20" stroke="var(--muted)" stroke-width="2"></line>
+          <polyline points="8,52 50,52 56,34 90,36 96,28 152,30" fill="none" stroke="var(--spike)" stroke-width="2"></polyline>
+          <text x="8" y="13" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">wolne: trening</text>
+          <text x="100" y="47" font-family="var(--font-mono)" font-size="10" fill="var(--spike)">szybkie: tekst</text>
+        </svg>
+        <h3>Dwa rodzaje wag</h3>
+        <p><b>Wolne</b> wagi (grafy połączeń) powstają w treningu i potem się nie zmieniają: to, co model <i>wie</i>. <b class="y">Szybkie</b> wagi, czyli synapsy, zapisuje sam przebieg czytania, bez gradientu: to, co model <i>właśnie przeczytał</i>. Zerują się przy nowym tekście.</p>
+      </div>
+      <div class="idea">
+        <svg class="glyph" viewBox="0 0 160 64" role="img" aria-label="Dwa neurony połączone synapsą, która pogrubia się po wspólnej aktywności">
+          <circle cx="30" cy="32" r="13" fill="var(--spike-soft)" stroke="var(--spike)" stroke-width="2"></circle>
+          <circle cx="130" cy="32" r="13" fill="var(--belief-soft)" stroke="var(--belief)" stroke-width="2"></circle>
+          <line x1="44" y1="32" x2="116" y2="32" stroke="var(--spike)" stroke-width="5" stroke-linecap="round"></line>
+          <text x="30" y="36" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--fg)">i</text>
+          <text x="130" y="36" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--fg)">j</text>
+          <text x="80" y="22" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--spike)">σ(i,j)</text>
+        </svg>
+        <h3>Reguła Hebba</h3>
+        <p>„Fire together, wire together”. Gdy neuron <span class="y">i</span> zapali się, a zaraz potem aktywny jest neuron <span class="x">j</span>, synapsa σ(i,j) rośnie. Później aktywne <span class="y">i</span> przekazuje przez nią poparcie dla <span class="x">j</span>. Tak model pamięta kontekst.</p>
+      </div>
+    </div>
+
+    <div class="col">
+      <h3>Zobacz to na zabawkowym przykładzie</h3>
+      <p>Poniżej każde słowo zapala na stałe 4 z 48 neuronów. Przy każdym kroku model zapisuje synapsy od neuronów poprzedniego słowa do neuronów bieżącego. Potem czyta synapsy wychodzące z neuronów bieżącego słowa i sprawdza, które słowo dostaje najwięcej poparcia jako następne. Nie ma tu żadnego treningu: cała „wiedza” o tym tekście siedzi w macierzy σ.</p>
+    </div>
+
+    <div class="demo" id="demo">
+      <div class="controls">
+        <label class="field" for="preset">Przykład
+          <select id="preset">
+            <option value="0">Waluty</option>
+            <option value="1">Ostatnie słowo wygrywa (zanikanie)</option>
+            <option value="2">Granica jednego kroku</option>
+          </select>
+        </label>
+        <label class="field grow" for="text">Tekst (słowa oddzielone spacją)
+          <input type="text" id="text" spellcheck="false">
+        </label>
+        <label class="field" for="decay">Zanikanie U: <span id="decay-val" class="mono">1,00</span>
+          <input type="range" id="decay" min="0.5" max="1" step="0.05" value="1">
+        </label>
+      </div>
+      <div class="controls">
+        <button type="button" id="btn-step" class="primary">Następne słowo</button>
+        <button type="button" id="btn-play">Odtwórz</button>
+        <button type="button" id="btn-end">Do końca</button>
+        <button type="button" id="btn-reset">Od początku</button>
+        <span class="status" id="status" aria-live="polite"></span>
+      </div>
+      <div class="tokens" id="tokens" aria-label="Tekst podzielony na słowa"></div>
+      <div class="panes">
+        <div class="pane">
+          <h4>Neurony</h4>
+          <div id="neurons"></div>
+          <div class="legend"><span><i style="background:var(--belief)"></i>bieżące słowo (x)</span><span><i style="background:var(--spike)"></i>poparcie z synaps (A)</span></div>
+        </div>
+        <div class="pane">
+          <h4>Synapsy σ (48 × 48)</h4>
+          <div id="matrix-wrap"><canvas id="matrix" width="480" height="480" role="img" aria-label="Macierz synaps: wiersz to neuron nadawca, kolumna to neuron odbiorca"></canvas></div>
+          <div class="legend"><span><i style="background:var(--belief)"></i>siła synapsy</span><span><i style="background:var(--spike)"></i>zapisane w tym kroku</span></div>
+        </div>
+        <div class="pane">
+          <h4>Co synapsy podpowiadają jako następne</h4>
+          <div class="preds" id="preds"></div>
+          <p class="small muted" id="explain"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <p>Trzy rzeczy z tej zabawki przenoszą się na prawdziwe BDH:</p>
+      <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.4rem">
+        <li><b>Pamięć jest w parach neuronów.</b> Każdy wpis σ(i,j) ma znaczenie „po i przyszło j”. W wytrenowanym BDH autorzy znaleźli synapsy, które rosną przy nazwach walut w czterech językach.</li>
+        <li><b>Zapisy są rzadkie.</b> Słowo zmienia tylko kilka wierszy i kolumn macierzy. Przy 5% aktywnych neuronów pojedynczy krok dotyka ok. 0,25% synaps.</li>
+        <li><b>Bez zanikania stare skojarzenia nie słabną.</b> Przesuń U w przykładzie „Ostatnie słowo wygrywa”: przy U = 1 wygrywa częstsze słowo, przy U ≈ 0,6 nowsze. Publiczny kod BDH nie ma zanikania i w naszym teście tracił jakość na tekście dłuższym niż w treningu.</li>
+      </ul>
+      <p class="note small">Prawdziwe BDH różni się od zabawki trzema rzeczami. Neurony słowa nie są losowe, tylko wyuczone. Warstw jest kilka, a w każdej neurony x zbierają przekonania z całego dotychczasowego kontekstu, więc skojarzenia nie ograniczają się do poprzedniego słowa (zobacz przykład „Granica jednego kroku”). Synapsy nie są trzymane jako macierz n × n, tylko w skompresowanej postaci n × d (rozdział 3).</p>
+    </div>
+
+    <div class="figure">
+      <h3>Jedna warstwa BDH, krok po kroku</h3>
+      <p class="col muted small">W każdej warstwie i dla każdego znaku zachodzą cztery rundy: odczyt synaps, zapis do synaps, zapłon neuronów i propagacja przez wyuczony graf. Te same wagi są używane w każdej warstwie, ale każda warstwa ma własne synapsy.</p>
+      <div class="scroll-x">
+        <svg class="diagram" viewBox="0 0 980 250" width="980" height="250" role="img" aria-label="Schemat warstwy BDH: wektor v przechodzi przez D_x i ReLU do neuronów x, x czyta synapsy rho dając a, a przez D_y i ReLU bramkowane przez x daje y, y przez E wraca do v; x i v zapisują się do rho">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
+          <rect class="box" x="10" y="95" width="110" height="56" rx="8"></rect>
+          <text x="65" y="120" text-anchor="middle">v</text><text class="lbl" x="65" y="138" text-anchor="middle">wejście, d = 128</text>
+          <path class="wire" d="M120,123 H190" marker-end="url(#ah)"></path>
+          <text class="lbl" x="155" y="114" text-anchor="middle">·Dₓ, ReLU</text>
+          <rect class="box box-x" x="192" y="95" width="130" height="56" rx="8"></rect>
+          <text x="257" y="120" text-anchor="middle">x</text><text class="lbl" x="257" y="138" text-anchor="middle">przekonania, n neuronów</text>
+          <path class="wire" d="M322,123 H392" marker-end="url(#ah)"></path>
+          <text class="lbl" x="357" y="114" text-anchor="middle">① odczyt</text>
+          <rect class="box" x="394" y="95" width="110" height="56" rx="8"></rect>
+          <text x="449" y="120" text-anchor="middle">a = ρᵀx</text><text class="lbl" x="449" y="138" text-anchor="middle">poparcie, d</text>
+          <path class="wire" d="M504,123 H574" marker-end="url(#ah)"></path>
+          <text class="lbl" x="539" y="114" text-anchor="middle">·D_y, ReLU</text>
+          <rect class="box box-y" x="576" y="95" width="130" height="56" rx="8"></rect>
+          <text x="641" y="120" text-anchor="middle">y = (…)⁺ ⊙ x</text><text class="lbl" x="641" y="138" text-anchor="middle">③ impulsy, n</text>
+          <path class="wire" d="M706,123 H776" marker-end="url(#ah)"></path>
+          <text class="lbl" x="741" y="114" text-anchor="middle">④ ·E</text>
+          <rect class="box" x="778" y="95" width="190" height="56" rx="8"></rect>
+          <text x="873" y="120" text-anchor="middle">v ← LN(v + LN(yE))</text><text class="lbl" x="873" y="138" text-anchor="middle">wyjście do następnej warstwy</text>
+          <path class="wire wire-x" d="M257,151 V200 H600" marker-end="url(#ah)"></path>
+          <path class="wire" d="M65,151 V215 H600" marker-end="url(#ah)"></path>
+          <rect class="box box-y" x="602" y="185" width="200" height="44" rx="8"></rect>
+          <text x="702" y="205" text-anchor="middle">ρ ← ρ + x vᵀ</text><text class="lbl" x="702" y="221" text-anchor="middle">② zapis Hebba (synapsy)</text>
+          <path class="wire wire-y" d="M702,185 V170 H449 V151" marker-end="url(#ah)"></path>
+          <text class="lbl" x="575" y="164" text-anchor="middle">używane przy następnym znaku</text>
+          <path class="wire wire-x" d="M257,95 V60 H641 V95" marker-end="url(#ah)"></path>
+          <text class="lbl" x="449" y="52" text-anchor="middle">bramka ⊙x: zapali się tylko to, w co model już „wierzy”</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="chapter" id="porownanie">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 2</span><h2>Porównanie z RNN, Transformerem i resztą</h2></div>
+    <div class="col">
+      <p>Każdy model językowy musi gdzieś trzymać to, co przeczytał. Różnią się tym, <b>jak duży</b> jest ten stan, <b>czy rośnie</b> z długością tekstu i <b>czy da się go odczytać</b>. To najprostszy sposób, żeby zobaczyć, czym BDH jest naprawdę.</p>
+    </div>
+    <div class="states">
+      <div class="state">
+        <svg viewBox="0 0 160 90" role="img" aria-label="Mały wektor"><rect x="70" y="15" width="20" height="60" rx="3" fill="var(--muted)" opacity="0.55"></rect></svg>
+        <h3>RNN / LSTM</h3>
+        <p class="small">Mały wektor h, nadpisywany przy każdym słowie. Stały koszt, ale silna kompresja: szczegóły z dalekiej przeszłości giną.</p>
+      </div>
+      <div class="state">
+        <svg viewBox="0 0 160 90" role="img" aria-label="Lista wierszy rosnąca z każdym tokenem"><g id="kv-rows"></g></svg>
+        <h3>Transformer (GPT-2)</h3>
+        <p class="small">KV cache: kopia klucza i wartości dla każdego tokenu. Nic nie ginie, ale pamięć i koszt odczytu rosną z długością tekstu.</p>
+      </div>
+      <div class="state">
+        <svg viewBox="0 0 160 90" role="img" aria-label="Wektor średniej wielkości"><rect x="62" y="10" width="36" height="70" rx="3" fill="var(--muted)" opacity="0.55"></rect></svg>
+        <h3>Mamba / SSM</h3>
+        <p class="small">Większy stan o stałym rozmiarze, aktualizowany selektywnie. Szybki, ale stan jest gęsty i trudno powiedzieć, co w nim siedzi.</p>
+      </div>
+      <div class="state">
+        <svg viewBox="0 0 160 90" role="img" aria-label="Gęsta kwadratowa macierz"><g id="la-grid"></g></svg>
+        <h3>Uwaga liniowa</h3>
+        <p class="small">Macierz S = Σ v kᵀ o rozmiarze d × d na głowę. Transformer bez softmaxu staje się RNN-em z „szybkimi wagami”.</p>
+      </div>
+      <div class="state bdh">
+        <svg viewBox="0 0 160 90" role="img" aria-label="Duża rzadka macierz z nielicznymi wpisami"><g id="bdh-grid"></g></svg>
+        <h3>BDH</h3>
+        <p class="small">Uwaga liniowa, ale w przestrzeni neuronów: stan n × d, duży jak sam model, dodatni i rzadki. Jeden wpis to jedna synapsa.</p>
+      </div>
+    </div>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th></th><th>RNN / LSTM</th><th>Transformer</th><th>Uwaga liniowa</th><th class="bdh">BDH</th></tr></thead>
+        <tbody>
+          <tr><th>Stan kontekstu</th><td>wektor h, rozmiar d</td><td>KV cache, 2·L·d na token</td><td>macierz d<sub>h</sub> × d<sub>h</sub> na głowę</td><td class="bdh">macierz n × d na warstwę (n ≫ d)</td></tr>
+          <tr><th>Rośnie z długością tekstu</th><td>nie</td><td>tak, liniowo</td><td>nie</td><td class="bdh">nie</td></tr>
+          <tr><th>Koszt jednego tokenu</th><td>O(d²)</td><td>O(d² + T·d)</td><td>O(d²)</td><td class="bdh">O(n·d), stały</td></tr>
+          <tr><th>Trening równoległy po tekście</th><td>nie (LSTM)</td><td>tak</td><td>tak</td><td class="bdh">tak, jak Transformer</td></tr>
+          <tr><th>Gdzie jest uwaga</th><td>brak</td><td>softmax(qᵀk) w małej przestrzeni d<sub>h</sub></td><td>qᵀk bez softmaxu</td><td class="bdh">qᵀk bez softmaxu, q = k = rzadki wektor n neuronów</td></tr>
+          <tr><th>Aktywacje</th><td>gęste, ze znakiem</td><td>gęste, ze znakiem</td><td>gęste</td><td class="bdh">dodatnie, rzadkie (ok. 5%)</td></tr>
+          <tr><th>Wagi warstw</th><td>osobne</td><td>osobne</td><td>osobne</td><td class="bdh">wspólne dla wszystkich warstw</td></tr>
+          <tr><th>Czy stan da się czytać</th><td>słabo</td><td>pośrednio (mapy uwagi)</td><td>słabo</td><td class="bdh">tak: wpis = para neuronów</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="col">
+      <h3>Czy BDH to po prostu RNN?</h3>
+      <p>Przy generowaniu tak: BDH ma stały stan i aktualizuje go przy każdym tokenie, dokładnie jak RNN. Sprawdziliśmy to na kodzie z repozytorium: wersja „token po tokenie” daje te same wyniki co wersja równoległa (różnica 5·10⁻⁶). Różnica jest w tym, jaki to stan i jak się go trenuje.</p>
+      <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.4rem">
+        <li><b>Stan jest ogromny.</b> RNN ma wektor rzędu d, a BDH macierz n × d. W naszym modelu to 3,1 mln liczb, około dwa razy więcej niż parametrów.</li>
+        <li><b>Aktualizacja jest addytywna.</b> RNN nadpisuje h nieliniową funkcją. BDH tylko dopisuje x·vᵀ, a przy tekście trenuje się go równolegle jak Transformer.</li>
+        <li><b>Jest najbliższy uwadze liniowej</b> (Katharopoulos i in. 2020) i „szybkim wagom” (Hinton i Plaut 1987, Schmidhuber 1992, Ba i in. 2016). Nowe jest to, że klucze żyją w dużej, dodatniej i rzadkiej przestrzeni neuronów, która jest też ukrytą warstwą MLP.</li>
+      </ul>
+      <div class="callout">
+        <b>Co wyszło w naszym porównaniu</b>
+        <p class="small">Przy ~1,6 mln parametrów na Tiny Shakespeare BDH osiągnął przy tej samej liczbie tokenów stratę 1,56, a GPT-2 2,18. Przy tym samym czasie obliczeń GPT-2 doszedł do 1,61, czyli praktycznie remis. Krok treningu BDH był 4,5× wolniejszy, a generacja ok. 4,6× wolniejsza przy krótkim kontekście, bo gęsty sprzęt nie korzysta z rzadkości.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="chapter" id="matematyka">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 3</span><h2>Matematyka</h2></div>
+    <div class="col">
+      <p>Poniżej wersja BDH-GPU dokładnie taka, jak w pliku <code>bdh.py</code> z repozytorium Pathway. Dla czytelności pomijam głowy (w kodzie neurony dzielą się na h = 4 bloki ze wspólnymi wartościami) i dropout.</p>
+    </div>
+
+    <div class="math-block">
+      <h3>Oznaczenia</h3>
+      <dl class="notation">
+        <dt>\(d\)</dt><dd>wymiar wektora komunikatu v (u nas 128)</dd>
+        <dt>\(n\)</dt><dd>liczba neuronów (u nas 4096; w kodzie <code>n_head · N</code>)</dd>
+        <dt>\(D_x, D_y \in \mathbb{R}^{d\times n}\)</dt><dd>rozwinięcie d → n (<code>encoder</code>, <code>encoder_v</code>)</dd>
+        <dt>\(E \in \mathbb{R}^{n\times d}\)</dt><dd>kompresja n → d (<code>decoder</code>)</dd>
+        <dt>\(\rho_t \in \mathbb{R}^{n\times d}\)</dt><dd>stan synaps jednej warstwy po t tokenach</dd>
+        <dt>\(R_t\)</dt><dd>obrót RoPE dla pozycji t (pary neuronów obracane o kąt t·ω)</dd>
+        <dt>\((\cdot)^+,\ \mathrm{LN}\)</dt><dd>ReLU oraz LayerNorm bez parametrów</dd>
+      </dl>
+    </div>
+
+    <div class="math-block">
+      <h3>Warstwa l, token t</h3>
+      <div class="eqrow"><div>\[ x_t = \big(v_t^{(l-1)} D_x\big)^+ \in \mathbb{R}^n_{\ge 0} \]</div><span class="tag">przekonania (rzadkie)</span></div>
+      <div class="eqrow"><div>\[ a_t = \sum_{\tau < t} \big\langle R_t x_t,\ R_\tau x_\tau \big\rangle\, v_\tau^{(l-1)} \]</div><span class="tag">odczyt (uwaga)</span></div>
+      <div class="eqrow"><div>\[ y_t = \big(\mathrm{LN}(a_t)\, D_y\big)^+ \odot x_t \]</div><span class="tag">impulsy (bramka)</span></div>
+      <div class="eqrow"><div>\[ v_t^{(l)} = \mathrm{LN}\Big(v_t^{(l-1)} + \mathrm{LN}\big(y_t E\big)\Big) \]</div><span class="tag">komunikat dalej</span></div>
+      <p class="small muted">Na początku \(v_t^{(0)} = \mathrm{LN}(\mathrm{embed}(\text{bajt}_t))\), a na końcu logity to \(v_t^{(L)} W_{\text{out}}\). Wszystkie L warstw używa tych samych \(D_x, D_y, E\), więc liczba parametrów wynosi ok. \(3nd\) i nie zależy od głębokości.</p>
+    </div>
+
+    <div class="col">
+      <h3>Od uwagi do synaps: postać rekurencyjna</h3>
+      <p>W odczycie nie ma softmaxu, więc sumę da się przestawić. Iloczyn skalarny wyciągamy na zewnątrz i grupujemy wszystko, co zależy tylko od przeszłości:</p>
+    </div>
+    <div class="math-block">
+      <div>\[ a_t = \sum_{\tau<t} v_\tau \,(R_\tau x_\tau)^{\!\top} (R_t x_t) = \Big(\underbrace{\sum_{\tau<t} (R_\tau x_\tau)\, v_\tau^{\top}}_{\rho_{t-1}}\Big)^{\!\top} R_t x_t \]</div>
+      <div class="eqrow"><div>\[ \rho_t = \rho_{t-1} + (R_t x_t)\, v_t^{\top}, \qquad a_t = \rho_{t-1}^{\top}\, R_t x_t \]</div><span class="tag">zapis Hebba i odczyt</span></div>
+      <p class="small muted">Stan \(\rho\) ma stały rozmiar \(n\times d\). Kod liczy wersję lewą (macierz T × T z maską <code>tril(-1)</code>), co pozwala trenować równolegle. Do generowania wystarcza wersja prawa: O(nd) na token, bez KV cache. Obrót \(R\) sprawia, że \(\langle R_t q, R_\tau k\rangle\) zależy tylko od odległości \(t-\tau\).</p>
+    </div>
+
+    <div class="col">
+      <h3>Dlaczego to są synapsy między neuronami</h3>
+      <p>Wartość \(v_\tau\) powstała z impulsów \(y_\tau\) poprzedniej warstwy: \(v_\tau \approx y_\tau E\), pomijając LayerNorm, połączenie rezydualne i obrót \(R\). Traktując \(x, y\) jako wektory kolumnowe i podstawiając:</p>
+    </div>
+    <div class="math-block">
+      <div>\[ \rho_t \approx \sum_{\tau \le t} x_\tau\, y_\tau^{\top} E = \sigma_t^{\top} E, \qquad \sigma_t = \sum_{\tau\le t} y_\tau\, x_\tau^{\top} \in \mathbb{R}^{n\times n}, \qquad a_t \approx E^{\top} \sigma_{t-1}\, x_t \]</div>
+      <div class="eqrow"><div>\[ \sigma_t(i,j) = \sum_{\tau \le t} y_\tau(i)\, x_\tau(j) \]</div><span class="tag">„i zapalił się, potem j był aktywny”</span></div>
+      <p class="small muted">\(\sigma\) to macierz \(n\times n\) między parami neuronów, a \(\rho\) jej skompresowana przez \(E\) postać \(n\times d\). Model nigdy nie trzyma \(\sigma\) w pamięci, ale da się ją odtworzyć i obejrzeć pojedyncze synapsy (jak w pracy, rys. 12–13). Rzadkość x i y sprawia, że każdy krok zmienia tylko nieliczne wpisy.</p>
+    </div>
+
+    <div class="col">
+      <h3>Koszty w liczbach</h3>
+    </div>
+    <div class="math-block">
+      <div class="eqrow"><div>\[ \#\text{param} \approx 3nd = 3 \cdot 4096 \cdot 128 \approx 1{,}6\ \text{mln} \]</div><span class="tag">nasz model</span></div>
+      <div class="eqrow"><div>\[ |\rho| = L \cdot n \cdot d = 6 \cdot 4096 \cdot 128 \approx 3{,}1\ \text{mln liczb} \]</div><span class="tag">stan, stały</span></div>
+      <div class="eqrow"><div>\[ |\text{KV}_{\text{GPT-2}}| = 2 L' d \cdot T = 2048\,T \;\Rightarrow\; T^\ast = \tfrac{3{,}1\ \text{mln}}{2048} \approx 1536 \]</div><span class="tag">punkt równowagi</span></div>
+      <div class="eqrow"><div>\[ \text{MAC/token}_{\text{BDH}} \approx 5\,L\,n\,d \approx 15{,}7\ \text{mln} \quad\text{vs}\quad \text{MAC/token}_{\text{GPT-2}} \approx 12L'd^2 + 2L'dT \]</div><span class="tag">obliczenia</span></div>
+      <p class="small muted">\(L'=8\) warstw GPT-2 o \(d=128\). Pięć mnożeń macierz-wektor w BDH to \(D_x\), \(D_y\), \(E\) oraz odczyt i zapis \(\rho\). GPT-2 dogania koszt BDH dopiero przy ok. 7000 tokenach kontekstu.</p>
+    </div>
+
+    <div class="col">
+      <h3>Czym praca różni się od publicznego kodu</h3>
+      <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.4rem">
+        <li>W pracy przekonania się kumulują między warstwami, \(x_{t,l} = x_{t,l-1} + (D_x v^\ast_{t,l-1})^+\). W <code>bdh.py</code> x liczy się od nowa w każdej warstwie.</li>
+        <li>W pracy zapis ma zanikanie, \(\rho_t = (\rho_{t-1} + v^\ast x^\top)\,U\) (RoPE + ALiBi). Kod ma tylko obrót RoPE, bez tłumienia.</li>
+        <li>Graf BDH (wersja „mózgowa”) dodaje grafy pobudzające i hamujące \(G_x, G_y\) oraz maskę \(G_s\) dozwolonych synaps. BDH-GPU zastępuje je niskorzędowymi iloczynami \(D_x E\), \(D_y E\) z ReLU, a \(G_s\) to same jedynki.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span>Źródła: A. Kosowski, P. Uznański, J. Chorowski, Z. Stamirowska, M. Bartoszkiewicz, <i>The Dragon Hatchling</i>, arXiv:2509.26507; kod github.com/pathwaycom/bdh; slajdy I. T. Podolaka (GMUM UJ, 2026).</span>
+    <span>Liczby z naszego eksperymentu: repozytorium bartSiwa/bdh_tests, gałąź bdh-experiments.</span>
+  </footer>
+</div>
+
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' }, startup: { typeset: true } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+
+<script>
+(function () {
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+
+  // ---------- small glyphs ----------
+  (function glyphs() {
+    const g = document.getElementById('glyph-neurons');
+    const on = new Set([2, 7, 9]);
+    for (let i = 0; i < 12; i++) mk('circle', {cx: 10 + i * 12.7, cy: 32, r: 4.6, fill: on.has(i) ? 'var(--belief)' : 'none', stroke: on.has(i) ? 'var(--belief)' : 'var(--line)', 'stroke-width': 1.5}, g);
+    const kv = document.getElementById('kv-rows');
+    for (let i = 0; i < 8; i++) mk('rect', {x: 30, y: 6 + i * 10, width: 60 + i * 9, height: 7, rx: 2, fill: 'var(--muted)', opacity: 0.25 + i * 0.07}, kv);
+    mk('text', {x: 150, y: 84, 'text-anchor': 'end', 'font-size': 10, 'font-family': 'var(--font-mono)', fill: 'var(--muted)'}, kv).textContent = 't →';
+    const la = document.getElementById('la-grid');
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) mk('rect', {x: 50 + c * 10, y: 15 + r * 10, width: 9, height: 9, fill: 'var(--muted)', opacity: 0.25 + ((r * 7 + c * 3) % 5) * 0.12}, la);
+    const bg = document.getElementById('bdh-grid');
+    let s = 7;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 22; c++) {
+      const lit = rnd() < 0.07;
+      mk('rect', {x: 14 + c * 6, y: 8 + r * 6, width: 5, height: 5, fill: lit ? 'var(--belief)' : 'var(--line)', opacity: lit ? 1 : 0.6}, bg);
+    }
+  })();
+
+  // ---------- Hebbian toy ----------
+  const N = 48, K = 4, COLS = 12;
+  const PRESETS = [
+    'dolar to waluta . euro to waluta . funt to waluta . jen to',
+    'kolor to czerwony . kolor to czerwony . kolor to niebieski . kolor to',
+    'kot robi miau . pies robi hau . kot robi',
+  ];
+  const el = (id) => document.getElementById(id);
+  const textIn = el('text'), presetSel = el('preset'), decayIn = el('decay');
+  let tokens = [], t = 0, sigma = new Float32Array(N * N), lastWrites = [], prevX = null, timer = null, U = 1;
+
+  function neuronsOf(word) {
+    let h = 2166136261;
+    for (const ch of word) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+    let s = h >>> 0 || 1;
+    const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    const out = new Set();
+    while (out.size < K) out.add(Math.floor(rnd() * N));
+    return [...out];
+  }
+  function parse(str) { return str.toLowerCase().replace(/([.,!?])/g, ' $1 ').split(/\s+/).filter(Boolean).slice(0, 60); }
+
+  function reset() {
+    tokens = parse(textIn.value);
+    t = 0; sigma = new Float32Array(N * N); lastWrites = []; prevX = null;
+    render();
+  }
+  function step() {
+    if (t >= tokens.length) return false;
+    const x = neuronsOf(tokens[t]);
+    if (U < 1) for (let k = 0; k < sigma.length; k++) sigma[k] *= U;
+    lastWrites = [];
+    if (prevX) for (const i of prevX) for (const j of x) { sigma[i * N + j] += 1; lastWrites.push(i * N + j); }
+    prevX = x; t++;
+    return true;
+  }
+  function evidence() {
+    const A = new Float32Array(N);
+    if (!prevX) return A;
+    for (const i of prevX) for (let j = 0; j < N; j++) A[j] += sigma[i * N + j];
+    return A;
+  }
+  function predictions(A) {
+    const vocab = [...new Set(tokens.slice(0, t))];
+    return vocab.map((w) => ({w, s: neuronsOf(w).reduce((acc, j) => acc + A[j], 0) / K}))
+      .sort((a, b) => b.s - a.s).slice(0, 4);
+  }
+
+  function renderTokens() {
+    const box = el('tokens'); box.replaceChildren();
+    tokens.forEach((w, k) => {
+      const s = document.createElement('span');
+      s.className = 'tok' + (k < t - 1 ? ' read' : '') + (k === t - 1 ? ' now' : '') + (k === t ? ' next' : '');
+      s.textContent = w; box.append(s);
+    });
+  }
+  function renderNeurons(A) {
+    const box = el('neurons'); box.replaceChildren();
+    const rows = Math.ceil(N / COLS), W = 360, H = rows * 30 + 6;
+    const svg = mk('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Siatka 48 neuronów'});
+    const maxA = Math.max(...A, 1e-6);
+    const cur = new Set(prevX || []);
+    for (let i = 0; i < N; i++) {
+      const cx = 15 + (i % COLS) * 30, cy = 18 + Math.floor(i / COLS) * 30;
+      const a = A[i] / maxA;
+      if (a > 0.02) mk('circle', {cx, cy, r: 13, fill: 'var(--spike)', opacity: (0.15 + 0.75 * a).toFixed(2)}, svg);
+      mk('circle', {cx, cy, r: 7.5, fill: cur.has(i) ? 'var(--belief)' : 'var(--surface)', stroke: cur.has(i) ? 'var(--belief)' : 'var(--muted)', 'stroke-width': 1.2}, svg);
+    }
+    box.append(svg);
+  }
+  function renderMatrix() {
+    const cv = el('matrix'), ctx = cv.getContext('2d');
+    const cell = cv.width / N;
+    const bel = css('--belief'), spk = css('--spike'), line = css('--line'), surf = css('--surface');
+    ctx.fillStyle = surf; ctx.fillRect(0, 0, cv.width, cv.height);
+    let max = 0; for (const v of sigma) if (v > max) max = v;
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    for (let k = 0; k <= N; k += 12) { ctx.beginPath(); ctx.moveTo(k * cell, 0); ctx.lineTo(k * cell, cv.height); ctx.moveTo(0, k * cell); ctx.lineTo(cv.width, k * cell); ctx.stroke(); }
+    const fresh = new Set(lastWrites);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const v = sigma[i * N + j]; if (v <= 1e-3) continue;
+      ctx.globalAlpha = fresh.has(i * N + j) ? 1 : 0.25 + 0.75 * (v / max);
+      ctx.fillStyle = fresh.has(i * N + j) ? spk : bel;
+      ctx.fillRect(j * cell + 0.5, i * cell + 0.5, cell - 1, cell - 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function renderPreds(A) {
+    const box = el('preds'); box.replaceChildren();
+    const ps = predictions(A);
+    const nextTrue = tokens[t];
+    const max = Math.max(...ps.map((p) => p.s), 1e-6);
+    if (!prevX || ps.every((p) => p.s <= 1e-6)) {
+      const p = document.createElement('p'); p.className = 'small muted';
+      p.textContent = prevX ? 'Synapsy wychodzące z neuronów tego słowa są jeszcze puste: model widzi je pierwszy raz.' : 'Kliknij „Następne słowo”, żeby model zaczął czytać.';
+      box.append(p);
+    } else ps.forEach((p) => {
+      const row = document.createElement('div'); row.className = 'pred' + (p === ps[0] ? ' hit' : '');
+      const w = document.createElement('span'); w.className = 'w'; w.textContent = p.w;
+      const bar = document.createElement('span'); bar.className = 'bar'; const fill = document.createElement('span'); fill.style.width = (100 * p.s / max).toFixed(0) + '%'; bar.append(fill);
+      const v = document.createElement('span'); v.className = 'val'; v.textContent = p.s.toFixed(2).replace('.', ',');
+      row.append(w, bar, v); box.append(row);
+    });
+    const ex = el('explain');
+    if (!prevX) ex.textContent = '';
+    else if (nextTrue === undefined) ex.textContent = `Koniec tekstu. Według synaps następne po „${tokens[t - 1]}” powinno być „${ps[0] && ps[0].s > 0 ? ps[0].w : '?'}”.`;
+    else ex.textContent = `Model przeczytał „${tokens[t - 1]}”. Prawdziwe następne słowo to „${nextTrue}”.`;
+  }
+  function render() {
+    const A = evidence();
+    renderTokens(); renderNeurons(A); renderMatrix(); renderPreds(A);
+    let nz = 0; for (const v of sigma) if (v > 1e-3) nz++;
+    el('status').textContent = `Słowo ${t} z ${tokens.length} · niezerowe synapsy: ${nz} z ${N * N} (${(100 * nz / (N * N)).toFixed(1).replace('.', ',')}%)`;
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; el('btn-play').textContent = 'Odtwórz'; } }
+
+  el('btn-step').addEventListener('click', () => { stop(); step(); render(); });
+  el('btn-end').addEventListener('click', () => { stop(); while (step()); render(); });
+  el('btn-reset').addEventListener('click', () => { stop(); reset(); });
+  el('btn-play').addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    if (t >= tokens.length) reset();
+    el('btn-play').textContent = 'Pauza';
+    timer = setInterval(() => { if (!step()) stop(); render(); }, 650);
+  });
+  presetSel.addEventListener('change', () => { stop(); textIn.value = PRESETS[+presetSel.value]; reset(); while (step()); render(); });
+  textIn.addEventListener('change', () => { stop(); reset(); while (step()); render(); });
+  decayIn.addEventListener('input', () => {
+    U = +decayIn.value; el('decay-val').textContent = U.toFixed(2).replace('.', ',');
+    const target = t; stop(); reset(); while (t < target && step()); render();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+  textIn.value = PRESETS[0];
+  reset(); while (step()); render();
+})();
+</script>
