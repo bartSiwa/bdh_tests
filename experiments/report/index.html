@@ -162,7 +162,7 @@
     let yDom = d3.extent(all, (p) => p.y);
     const pad = (yDom[1] - yDom[0]) * 0.06 || 1;
     const y = (o.ylog ? d3.scaleLog().domain(yDom) : d3.scaleLinear().domain([yDom[0] - pad, yDom[1] + pad])).nice();
-    const yt = y.ticks(o.ylog ? 5 : 5);
+    const yt = o.ylog ? [0.25, 1, 4, 16, 64, 256, 1024].filter((t) => t >= y.domain()[0] && t <= y.domain()[1]) : y.ticks(5);
     const mL = measure(svg, yt.map(yfmt)) + 10;
     const narrow = W < 460;
     const mR = narrow ? 10 : measure(svg, series.map((s) => s.name)) + 14;
@@ -170,7 +170,7 @@
     const x = (o.xlog ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(all, (p) => p.x)).range([m.l, W - m.r]);
     if (!o.xlog) x.nice();
     y.range([H - m.b, m.t]);
-    const xt = o.xlog ? x.ticks().filter((t) => Math.log2(t) % 2 === 0) : x.ticks(Math.max(2, Math.floor((W - m.l - m.r) / 70)));
+    const xt = o.xlog ? [...new Set(all.map((p) => p.x))].filter((t) => Math.log2(t) % 2 === 0) : x.ticks(Math.max(2, Math.floor((W - m.l - m.r) / 70)));
     svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
       .call(d3.axisLeft(y).tickValues(yt).tickSize(-(W - m.l - m.r)).tickFormat(yfmt)).call((g) => g.select('.domain').remove());
     svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(xt).tickFormat(xfmt));
