@@ -1,0 +1,2 @@
+model,params,epochs,train_min,test_acc,img_per_s
+ViT,803338,10,14.4,86.71,1726

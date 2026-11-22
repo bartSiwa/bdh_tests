@@ -1,0 +1,7 @@
+check,value
+recurrent_max_abs_logit_diff,4.76837158203125e-06
+recurrent_argmax_agreement,1.0
+bdh_ms_per_token,6.4
+gpt2_kv_ms_per_token,1.38
+bdh_neurons_text,4096
+breakeven_tokens_memory,1536.0

@@ -1,0 +1,92 @@
+{
+ "recurrent_equivalence": {
+  "tokens": 200,
+  "max_abs_logit_diff": 4.76837158203125e-06,
+  "argmax_agreement": 1.0,
+  "logit_scale": 10.64590072631836
+ },
+ "bdh_sparsity": [
+  {
+   "layer": 0,
+   "x_active": 0.267967529296875,
+   "y_active": 0.4049853515625,
+   "xy_active": 0.0784765625
+  },
+  {
+   "layer": 1,
+   "x_active": 0.2855938720703125,
+   "y_active": 0.35782958984375,
+   "xy_active": 0.0706396484375
+  },
+  {
+   "layer": 2,
+   "x_active": 0.3036273193359375,
+   "y_active": 0.3514886474609375,
+   "xy_active": 0.0756988525390625
+  },
+  {
+   "layer": 3,
+   "x_active": 0.3068505859375,
+   "y_active": 0.365517578125,
+   "xy_active": 0.08058837890625
+  },
+  {
+   "layer": 4,
+   "x_active": 0.30874267578125,
+   "y_active": 0.3829339599609375,
+   "xy_active": 0.085615234375
+  },
+  {
+   "layer": 5,
+   "x_active": 0.306563720703125,
+   "y_active": 0.3937127685546875,
+   "xy_active": 0.0886572265625
+  }
+ ],
+ "bdh_neurons": 4096,
+ "inference_state_floats": {
+  "bdh_fixed": 3145728,
+  "gpt2_kv_per_token": 2048,
+  "gpt2_kv_at": {
+   "256": 524288,
+   "1024": 2097152,
+   "4096": 8388608,
+   "32768": 67108864
+  },
+  "breakeven_tokens": 1536.0,
+  "lstm_fixed": 1344
+ },
+ "macs_per_token": {
+  "bdh": 15728640,
+  "gpt2_at_T": {
+   "256": 2097152,
+   "1024": 3670016,
+   "4096": 9961472,
+   "32768": 68681728
+  }
+ },
+ "latency_ms_per_token_1thread": {
+  "bdh_recurrent": 6.402302533388138,
+  "gpt2_kv_cache_T256": 1.3763085007667542
+ },
+ "loss_by_position_trained_on_256": {
+  "bdh": {
+   "0-256": 1.398221492767334,
+   "256-512": 1.8640491962432861,
+   "512-1024": 2.478921890258789,
+   "1024-2048": 3.1094789505004883
+  },
+  "lstm": {
+   "0-256": 1.9970571994781494,
+   "256-512": 1.965505599975586,
+   "512-1024": 1.8980696201324463,
+   "1024-2048": 1.968880534172058
+  }
+ },
+ "samples": {
+  "bdh": "ROMEO:\nThe very victory degree brother?\nThen wounds cries as the deed; therefore theres\nAs your ignolior of a wantor'd hath calse\nUnto a meet the leave one their faces,\nThe seable own remains conveynt, state, at is,\nTo make the anger's beath on, m",
+  "gpt2": "ROMEO:\nThe ve frecht do donded broot dide com,\nYou tcrit tas salve dee thige ars this,\nI thy wond ith tham thall ave ompoad'ds sees\nOpin hee her the bawn lon marker site\nI the benerwn reavergh to wand mat thisht?\nPerat my int f!\nTherou I wen knou ",
+  "lstm": "ROMEO:\nThe vear, his destended bromase?\nThe maviod this sunsoray,\nI the froke he thouss thas wore it to be the and with a'd cans the pingher hir the bad?\n\nMORHIR:\nI singe thes beow.\n\nCrumvere conded:\nAnst the hisiser a my in to!\n\nESEWENT:\nShake, m",
+  "gpt2_equal_time": "ROMEO:\nThe vision, so whit fellow hath dead;\nTo hour that as the delivers of a sign.\n\nMERCUTIO:\nSir little that name of a' the seem prince.\n\nMENENIUS:\nIf the may of sit me so, behelp; revenge comme me,\nThat wouldier and you more his landing son,\nA"
+ }
+}

@@ -1,0 +1,339 @@
+<meta name="dash-one-writer">
+<style>
+  .bx { display: flex; flex-direction: column; gap: var(--cds-gap-xl); max-width: 1100px; }
+  .bx h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .bx h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .bx h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .bx p { margin: 0; max-width: 68ch; line-height: 1.55; }
+  .bx .lead { font-size: var(--cds-font-size-heading); line-height: 1.45; max-width: 60ch; }
+  .bx .muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .bx .num { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); }
+  .bx section { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .bx .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--cds-gap-lg); }
+  .bx .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+  .bx .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--cds-gap-md); }
+  .bx .tile .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+  .bx .chart { position: relative; min-height: 260px; width: 100%; }
+  .bx .chart svg { display: block; overflow: visible; }
+  .bx .chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .bx .chart .grid line { stroke: var(--cds-chart-grid); }
+  .bx .chart .grid path, .bx .chart .axis path { stroke: var(--cds-chart-axis); }
+  .bx .chart .axis line { stroke: var(--cds-chart-axis); }
+  .bx .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
+  .bx .tip b { font-weight: var(--cds-font-weight-medium); }
+  .bx .tbl { overflow-x: auto; }
+  .bx table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); }
+  .bx th, .bx td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .bx th:first-child, .bx td:first-child { text-align: left; }
+  .bx th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .bx .good { color: var(--color-ok); }
+  .bx .bad { color: var(--color-bad); }
+  .bx details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+  .bx summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .bx details > div { display: flex; flex-direction: column; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-md); }
+  .bx ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--cds-gap-xs); max-width: 68ch; line-height: 1.5; }
+  .bx .err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+</style>
+
+<div class="bx" data-read lang="pl">
+  <header id="intro" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
+    <h1>BDH kontra Transformery</h1>
+    <p class="lead">Przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
+    <p class="muted">Modele o równej liczbie parametrów, trenowane od zera na tym samym CPU (4 rdzenie, bf16), jedno ziarno losowe. Kod BDH: github.com/pathwaycom/bdh. Praca: Kosowski i in., arXiv:2509.26507.</p>
+  </header>
+
+  <section id="what">
+    <h2>Czym jest BDH</h2>
+    <div class="grid2">
+      <div class="card"><h3>Graf neuronów zamiast wektora</h3><p>Model ma kilka tysięcy neuronów (tu 4096) o dodatnich, rzadkich aktywacjach. Wagi E, D<sub>x</sub>, D<sub>y</sub> są wspólne dla wszystkich warstw, więc liczba parametrów zależy tylko od liczby neuronów.</p></div>
+      <div class="card"><h3>Synapsy jako pamięć kontekstu</h3><p>Podczas czytania model zapisuje regułą Hebba macierz synaps ρ += x·vᵀ. Zastępuje ona KV cache Transformera: ma stały rozmiar i każdy jej wpis odpowiada parze neuronów.</p></div>
+      <div class="card"><h3>Uwaga liniowa w przestrzeni neuronów</h3><p>Odczyt kontekstu to a = ρᵀ·x, bez softmaxu. Klucz i zapytanie są tym samym rzadkim wektorem neuronów, a pozycję koduje RoPE.</p></div>
+    </div>
+  </section>
+
+  <section id="text">
+    <h2>Tekst: Tiny Shakespeare, model bajtowy</h2>
+    <p>Strata walidacyjna to średnia entropia krzyżowa w natach na bajt. Im niższa, tym lepiej.</p>
+    <div class="grid2">
+      <div class="card" id="lang-tokens"><h3>Strata a liczba przeczytanych tokenów</h3>
+        <div class="chart" data-draw="lang-tokens" data-source="lang_curves"></div>
+        <p class="muted">Oś X: miliony bajtów treningowych. Pominięto punkt startowy (krok 0).</p></div>
+      <div class="card" id="lang-time"><h3>Strata a czas treningu</h3>
+        <div class="chart" data-draw="lang-time" data-source="lang_curves"></div>
+        <p class="muted">Oś X: minuty obliczeń na CPU. Przy równym czasie przewaga BDH prawie znika.</p></div>
+    </div>
+    <div class="card" id="lang-table"><h3>Wyniki końcowe</h3>
+      <div class="tbl"><table data-source="lang_final" data-row-key="model">
+        <thead><tr><th data-field="model">Model</th><th data-field="params">Parametry</th><th data-field="steps">Kroki</th><th data-field="tokens">Tokeny</th><th data-field="train_min">Trening, min</th><th data-field="s_per_step">s / krok</th><th data-field="val_loss">Strata wal.</th><th data-field="bits_per_byte">Bity / bajt</th></tr></thead>
+        <tbody data-draw="lang-table"></tbody></table></div>
+      <p class="muted">Ewaluacja na 100 tych samych partiach zbioru walidacyjnego (16 × 256 bajtów).</p></div>
+  </section>
+
+  <section id="costs">
+    <h2>Koszt i granice</h2>
+    <div class="tiles">
+      <div class="card tile"><span class="muted">Rekurencja = wersja z repo</span><span class="big" data-draw="t-eq" data-source="bdh_checks" data-field="value" data-where="check=recurrent_max_abs_logit_diff">—</span><span class="muted">maks. różnica logitów, liczenie token po tokenie ze stanem ρ</span></div>
+      <div class="card tile"><span class="muted">Generacja BDH, 1 wątek</span><span class="big"><span data-draw="t-bdhms" data-source="bdh_checks" data-field="value" data-where="check=bdh_ms_per_token">—</span> ms</span><span class="muted">na token, koszt stały</span></div>
+      <div class="card tile"><span class="muted">Generacja GPT-2, KV cache</span><span class="big"><span data-draw="t-gptms" data-source="bdh_checks" data-field="value" data-where="check=gpt2_kv_ms_per_token">—</span> ms</span><span class="muted">na token przy kontekście 256</span></div>
+      <div class="card tile"><span class="muted">Pamięć: punkt równowagi</span><span class="big"><span data-draw="t-be" data-source="bdh_checks" data-field="value" data-where="check=breakeven_tokens_memory">—</span></span><span class="muted">tokenów, od których KV cache GPT-2 jest większy niż stan BDH</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="mem"><h3>Pamięć stanu przy generowaniu</h3>
+        <div class="chart" data-draw="mem" data-source="inference_cost"></div>
+        <p class="muted">MB w bf16, obie osie logarytmiczne. Stan BDH nie rośnie z długością kontekstu, ale jest duży: ok. 2× liczba parametrów.</p></div>
+      <div class="card" id="longctx"><h3>Kontekst dłuższy niż w treningu</h3>
+        <div class="chart" data-draw="longctx" data-source="long_context"></div>
+        <p class="muted">Średnia strata na odcinkach pozycji w oknach 2048 bajtów; trening na 256. Publiczny kod BDH nie tłumi starych synaps, więc dalszy kontekst staje się szumem. GPT-2 z wyuczonymi pozycjami nie przyjmie dłuższego wejścia.</p></div>
+    </div>
+  </section>
+
+  <section id="vision">
+    <h2>Obrazy: Fashion-MNIST, BDH-Vision kontra ViT</h2>
+    <p>BDH-Vision dzieli obraz 28×28 na 49 łatek 4×4. Pozycję koduje RoPE 2D w przestrzeni neuronów, a stan synaps ρ jest zbierany z całego obrazu i czytany przez każdą łatkę. Rdzeń modelu jest taki sam jak w wersji tekstowej. Wariant przyczynowy czyta łatki po kolei, jak tekst.</p>
+    <div class="grid2">
+      <div class="card" id="vis-epoch"><h3>Trafność testowa po każdej epoce</h3>
+        <div class="chart" data-draw="vis-epoch" data-source="vision_curves"></div>
+        <p class="muted">Zbiór testowy 10 000 obrazów. Ta sama augmentacja, optymalizator i harmonogram dla wszystkich modeli.</p></div>
+      <div class="card" id="vis-time"><h3>Trafność a czas treningu</h3>
+        <div class="chart" data-draw="vis-time" data-source="vision_curves"></div>
+        <p class="muted">Oś X: minuty obliczeń na CPU.</p></div>
+    </div>
+    <div class="card" id="vis-table"><h3>Wyniki końcowe</h3>
+      <div class="tbl"><table data-source="vision_final" data-row-key="model">
+        <thead><tr><th data-field="model">Model</th><th data-field="params">Parametry</th><th data-field="epochs">Epoki</th><th data-field="train_min">Trening, min</th><th data-field="img_per_s">Obrazy / s (inferencja)</th><th data-field="test_acc">Trafność, %</th></tr></thead>
+        <tbody data-draw="vis-table"></tbody></table></div></div>
+  </section>
+
+  <section id="sparsity">
+    <h2>Rzadkość neuronów BDH</h2>
+    <div class="card"><h3>Odsetek neuronów aktywnych w iloczynie x·y, według warstwy</h3>
+      <div class="chart" data-draw="sparsity" data-source="bdh_sparsity"></div>
+      <p class="muted">Praca podaje ok. 5% przy modelach 15–600× większych. Tutaj x jest aktywne w ok. 30% neuronów, y w ok. 35–40%, a ich iloczyn w ok. 8%.</p></div>
+  </section>
+
+  <details id="method">
+    <summary>Metoda i ograniczenia</summary>
+    <div>
+      <ul>
+        <li>Tekst: BDH z repo bez zmian (6 warstw, d = 128, 4 głowy, 4096 neuronów), GPT-2 w stylu nanoGPT (8 warstw, d = 128), LSTM (2 warstwy, 336). Wszystkie ok. 1,65 mln parametrów, batch 16 × 256 bajtów, AdamW lr 1e-3 z rozgrzewką i spadkiem kosinusowym, dropout 0,1.</li>
+        <li>Obrazy: BDH-Vision 4 warstwy, d = 128, 2048 neuronów; ViT 4 warstwy, d = 128, token CLS. Ok. 0,8 mln parametrów, 10 epok, batch 128, AdamW lr 2e-3.</li>
+        <li>Jedno ziarno losowe i brak strojenia hiperparametrów, więc różnice rzędu kilku setnych straty mieszczą się w szumie.</li>
+        <li>Wszystko na CPU. Na GPU proporcje czasu będą inne, ale gęsty sprzęt dalej nie zyskuje na rzadkich aktywacjach BDH.</li>
+        <li>Pomiar opóźnienia generacji mógł być lekko zawyżony, bo w tym czasie działał drugi proces analizy.</li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2'];
+  const color = (s) => dash.colors[Math.max(0, ORDER.indexOf(s)) % dash.colors.length];
+  window.bdhColor = color;
+  const fmt = d3.format(',');
+  window.bdhNumPL = (v, dec) => (v == null || isNaN(v)) ? '—' : (+v).toLocaleString('pl-PL', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+
+  function status(el, d) {
+    if (d.status === 'ok') return true;
+    el.replaceChildren();
+    const p = document.createElement('p');
+    if (d.status === 'error') { p.className = 'err'; p.textContent = 'Nie udało się wczytać danych do tego wykresu.'; }
+    else { p.className = 'muted'; p.textContent = '—'; }
+    el.append(p);
+    return false;
+  }
+
+  function measure(svg, texts) {
+    const t = svg.append('text').attr('x', -9999);
+    let w = 0;
+    texts.forEach((s) => { t.text(s); w = Math.max(w, t.node().getComputedTextLength()); });
+    t.remove();
+    return w;
+  }
+
+  // series: [{name, pts:[{x,y,row}]}]
+  window.bdhLine = function (el, series, o) {
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = o.height || 260;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.aria);
+    const all = series.flatMap((s) => s.pts);
+    const yfmt = o.yfmt || ((v) => window.bdhNumPL(v, 2));
+    const xfmt = o.xfmt || ((v) => window.bdhNumPL(v, 0));
+    let yDom = d3.extent(all, (p) => p.y);
+    const pad = (yDom[1] - yDom[0]) * 0.06 || 1;
+    const y = (o.ylog ? d3.scaleLog().domain(yDom) : d3.scaleLinear().domain([yDom[0] - pad, yDom[1] + pad])).nice();
+    const yt = y.ticks(o.ylog ? 5 : 5);
+    const mL = measure(svg, yt.map(yfmt)) + 10;
+    const narrow = W < 460;
+    const mR = narrow ? 10 : measure(svg, series.map((s) => s.name)) + 14;
+    const m = {t: 10, r: mR, b: 28, l: mL};
+    const x = (o.xlog ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(all, (p) => p.x)).range([m.l, W - m.r]);
+    if (!o.xlog) x.nice();
+    y.range([H - m.b, m.t]);
+    const xt = o.xlog ? x.ticks().filter((t) => Math.log2(t) % 2 === 0) : x.ticks(Math.max(2, Math.floor((W - m.l - m.r) / 70)));
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).tickValues(yt).tickSize(-(W - m.l - m.r)).tickFormat(yfmt)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(xt).tickFormat(xfmt));
+    const line = d3.line().x((p) => x(p.x)).y((p) => y(p.y));
+    series.forEach((s) => {
+      svg.append('path').attr('d', line(s.pts)).attr('fill', 'none').style('stroke', color(s.name)).attr('stroke-width', 2);
+      svg.append('g').selectAll('circle').data(s.pts).join('circle').attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).attr('r', s.pts.length > 30 ? 0 : 2.5).style('fill', color(s.name));
+    });
+    if (!narrow) {
+      const labels = series.map((s) => ({name: s.name, y: y(s.pts[s.pts.length - 1].y), x: x(s.pts[s.pts.length - 1].x)})).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+      labels.forEach((l) => svg.append('text').attr('x', l.x + 6).attr('y', l.y + 4).text(l.name).style('fill', color(l.name)));
+    } else {
+      const lg = d3.select(el).append('div').attr('class', 'muted').style('display', 'flex').style('flex-wrap', 'wrap').style('gap', '4px 12px');
+      series.forEach((s) => { const it = lg.append('span'); it.append('span').text('● ').style('color', color(s.name)); it.append('span').text(s.name); });
+    }
+    const tip = d3.select(el).append('div').attr('class', 'tip').attr('hidden', true);
+    const dot = svg.append('circle').attr('r', 4.5).attr('fill', 'none').attr('stroke-width', 2).attr('hidden', true);
+    svg.on('pointermove', (ev) => {
+      const [mx, my] = d3.pointer(ev);
+      let best = null, bd = Infinity;
+      series.forEach((s) => s.pts.forEach((p) => { const d = Math.hypot(x(p.x) - mx, y(p.y) - my); if (d < bd) { bd = d; best = {s, p}; } }));
+      if (!best || bd > 40) { tip.attr('hidden', true); dot.attr('hidden', true); return; }
+      dot.attr('hidden', null).attr('cx', x(best.p.x)).attr('cy', y(best.p.y)).style('stroke', color(best.s.name));
+      tip.attr('hidden', null).html('');
+      tip.append('b').text(best.s.name);
+      tip.append('div').text(`${o.xname}: ${xfmt(best.p.x)}`);
+      tip.append('div').text(`${o.yname}: ${yfmt(best.p.y)}`);
+      const tw = tip.node().offsetWidth;
+      let left = x(best.p.x) + 12; if (left + tw > W) left = x(best.p.x) - tw - 12;
+      tip.style('left', Math.max(0, left) + 'px').style('top', Math.max(0, y(best.p.y) - 30) + 'px');
+    }).on('pointerleave', () => { tip.attr('hidden', true); dot.attr('hidden', true); });
+  };
+
+  // grouped bars: rows [{cat, grp, v}]
+  window.bdhBars = function (el, rows, cats, grps, o) {
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = o.height || 260;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.aria);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.v) * 1.12]).nice();
+    const yt = y.ticks(5);
+    const m = {t: 22, r: 8, b: 28, l: measure(svg, yt.map(o.yfmt)) + 10};
+    y.range([H - m.b, m.t]);
+    const x0 = d3.scaleBand().domain(cats).range([m.l, W - m.r]).paddingInner(0.25).paddingOuter(0.1);
+    const x1 = d3.scaleBand().domain(grps).range([0, x0.bandwidth()]).padding(0.08);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).tickValues(yt).tickSize(-(W - m.l - m.r)).tickFormat(o.yfmt)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x0).tickFormat(o.catfmt || ((c) => c)));
+    const showVals = x1.bandwidth() > 26;
+    rows.forEach((r) => {
+      const bx = x0(r.cat) + x1(r.grp);
+      svg.append('rect').attr('x', bx).attr('width', x1.bandwidth()).attr('y', y(r.v)).attr('height', y(0) - y(r.v)).style('fill', color(r.grp)).attr('rx', 2);
+      if (showVals) svg.append('text').attr('x', bx + x1.bandwidth() / 2).attr('y', y(r.v) - 4).attr('text-anchor', 'middle').text(o.vfmt(r.v));
+    });
+    const lg = d3.select(el).append('div').attr('class', 'muted').style('display', 'flex').style('flex-wrap', 'wrap').style('gap', '4px 12px');
+    grps.forEach((g) => { const it = lg.append('span'); it.append('span').text('■ ').style('color', color(g)); it.append('span').text(g); });
+    const tip = d3.select(el).append('div').attr('class', 'tip').attr('hidden', true);
+    svg.on('pointermove', (ev) => {
+      const [mx] = d3.pointer(ev);
+      const r = rows.find((r) => mx >= x0(r.cat) + x1(r.grp) && mx <= x0(r.cat) + x1(r.grp) + x1.bandwidth());
+      if (!r) { tip.attr('hidden', true); return; }
+      tip.attr('hidden', null).html('');
+      tip.append('b').text(r.grp);
+      tip.append('div').text(`${o.catname}: ${(o.catfmt || ((c) => c))(r.cat)}`);
+      tip.append('div').text(`${o.vname}: ${o.vfmt(r.v)}`);
+      let left = x0(r.cat) + x1(r.grp) + x1.bandwidth() + 6; const tw = tip.node().offsetWidth;
+      if (left + tw > W) left = x0(r.cat) + x1(r.grp) - tw - 6;
+      tip.style('left', Math.max(0, left) + 'px').style('top', Math.max(0, y(r.v) - 10) + 'px');
+    }).on('pointerleave', () => tip.attr('hidden', true));
+  };
+
+  window.bdhStatus = status;
+  window.bdhGroup = (rows, key, xf, yf, order) => {
+    const g = d3.groups(rows, (r) => r[key]).map(([name, rs]) => ({name, pts: rs.map((r) => ({x: +r[xf], y: +r[yf]})).filter((p) => isFinite(p.x) && isFinite(p.y)).sort((a, b) => a.x - b.x)}));
+    return g.filter((s) => s.pts.length).sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+  };
+})();
+</script>
+
+<script>
+(function () {
+  const one = (src, where, field, dec, suffix) => (el) => {
+    const d = dash.data(src);
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const [k, v] = where.split('=');
+    const r = d.data.find((r) => r[k] === v);
+    el.textContent = r && r[field] != null && r[field] !== '' ? window.bdhNumPL(+r[field], dec) + (suffix || '') : '—';
+  };
+  dash.draw('v-bdh', one('lang_final', 'model=BDH', 'val_loss', 3));
+  dash.draw('v-gpt', one('lang_final', 'model=GPT-2', 'val_loss', 3));
+  dash.draw('v-gpteq', one('lang_final', 'model=GPT-2 (czas BDH)', 'val_loss', 3));
+  dash.draw('a-bdh', one('vision_final', 'model=BDH-Vision', 'test_acc', 1));
+  dash.draw('a-vit', one('vision_final', 'model=ViT', 'test_acc', 1));
+  dash.draw('t-bdhms', one('bdh_checks', 'check=bdh_ms_per_token', 'value', 1));
+  dash.draw('t-gptms', one('bdh_checks', 'check=gpt2_kv_ms_per_token', 'value', 1));
+  dash.draw('t-be', one('bdh_checks', 'check=breakeven_tokens_memory', 'value', 0));
+  dash.draw('t-eq', (el) => {
+    const d = dash.data('bdh_checks');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const r = d.data.find((r) => r.check === 'recurrent_max_abs_logit_diff');
+    el.textContent = r ? (+r.value).toExponential(1).replace('.', ',') : '—';
+  });
+
+  dash.draw('lang-tokens', (el) => {
+    const d = dash.data('lang_curves'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.filter((r) => +r.step > 0).map((r) => ({...r, mtok: +r.tokens / 1e6}));
+    window.bdhLine(el, window.bdhGroup(rows, 'model', 'mtok', 'val_loss'), {aria: 'Strata walidacyjna w funkcji liczby przeczytanych bajtów dla BDH, GPT-2 i LSTM', xname: 'Mln bajtów', yname: 'Strata', xfmt: (v) => window.bdhNumPL(v, 1)});
+  });
+  dash.draw('lang-time', (el) => {
+    const d = dash.data('lang_curves'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.filter((r) => +r.step > 0);
+    window.bdhLine(el, window.bdhGroup(rows, 'model', 'train_min', 'val_loss'), {aria: 'Strata walidacyjna w funkcji minut treningu', xname: 'Minuty', yname: 'Strata'});
+  });
+  dash.draw('lang-table', (tb) => {
+    const d = dash.data('lang_final'); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 8; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    const best = d3.min(d.data, (r) => +r.val_loss);
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      [r.model, window.bdhNumPL(+r.params, 0), window.bdhNumPL(+r.steps, 0), window.bdhNumPL(+r.tokens, 0), window.bdhNumPL(+r.train_min, 1), window.bdhNumPL(+r.s_per_step, 2), window.bdhNumPL(+r.val_loss, 3), window.bdhNumPL(+r.bits_per_byte, 3)]
+        .forEach((v, i) => { const c = tr.insertCell(); c.textContent = v; if (i === 6 && +r.val_loss === best) c.className = 'good'; });
+    });
+  });
+
+  dash.draw('mem', (el) => {
+    const d = dash.data('inference_cost'); if (!window.bdhStatus(el, d)) return;
+    const s = [
+      {name: 'Stan BDH', pts: d.data.map((r) => ({x: +r.context_tokens, y: +r.bdh_state_mb}))},
+      {name: 'KV cache GPT-2', pts: d.data.map((r) => ({x: +r.context_tokens, y: +r.gpt2_kv_mb}))}];
+    window.bdhLine(el, s, {aria: 'Pamięć stanu BDH i KV cache GPT-2 w funkcji długości kontekstu', xlog: true, ylog: true, xname: 'Kontekst, tokeny', yname: 'MB', xfmt: (v) => v >= 1024 ? (v / 1024) + 'k' : String(v), yfmt: (v) => window.bdhNumPL(v, v < 1 ? 2 : 0)});
+  });
+  dash.draw('longctx', (el) => {
+    const d = dash.data('long_context'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.map((r) => ({cat: r.positions, grp: r.model, v: +r.loss}));
+    const cats = [...new Set(rows.map((r) => r.cat))];
+    window.bdhBars(el, rows, cats, ['BDH', 'LSTM'], {aria: 'Strata na kolejnych odcinkach pozycji dla BDH i LSTM', yfmt: (v) => window.bdhNumPL(v, 1), vfmt: (v) => window.bdhNumPL(v, 2), catname: 'Pozycje', vname: 'Strata'});
+  });
+
+  dash.draw('vis-epoch', (el) => {
+    const d = dash.data('vision_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'epoch', 'test_acc'), {aria: 'Trafność testowa po każdej epoce dla BDH-Vision i ViT', xname: 'Epoka', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 1)});
+  });
+  dash.draw('vis-time', (el) => {
+    const d = dash.data('vision_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'train_min', 'test_acc'), {aria: 'Trafność testowa w funkcji minut treningu', xname: 'Minuty', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 1)});
+  });
+  dash.draw('vis-table', (tb) => {
+    const d = dash.data('vision_final'); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 6; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    const best = d3.max(d.data, (r) => +r.test_acc);
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      [r.model, window.bdhNumPL(+r.params, 0), r.epochs, window.bdhNumPL(+r.train_min, 1), window.bdhNumPL(+r.img_per_s, 0), window.bdhNumPL(+r.test_acc, 2)]
+        .forEach((v, i) => { const c = tr.insertCell(); c.textContent = v; if (i === 5 && +r.test_acc === best) c.className = 'good'; });
+    });
+  });
+
+  dash.draw('sparsity', (el) => {
+    const d = dash.data('bdh_sparsity'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.map((r) => ({cat: r.layer, grp: r.domain, v: +r.xy_active_pct}));
+    const cats = [...new Set(rows.map((r) => r.cat))];
+    const grps = [...new Set(rows.map((r) => r.grp))];
+    window.bdhBars(el, rows, cats, grps, {aria: 'Odsetek aktywnych neuronów x·y w każdej warstwie BDH, tekst i obrazy', yfmt: (v) => v + '%', vfmt: (v) => window.bdhNumPL(v, 1) + '%', catfmt: (c) => 'warstwa ' + c, catname: 'Warstwa', vname: 'Aktywne x·y'});
+  });
+})();
+</script>

@@ -1,0 +1,5 @@
+data/
+input.txt
+experiments/ckpt/
+__pycache__/
+*.log
