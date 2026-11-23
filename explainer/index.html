@@ -919,7 +919,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
     };
     list('Najsilniejsze synapsy wychodzące:', out.map(([v, j]) => `do ${nLabel(j)}: ${fmt2(v)}`));
     list('Najsilniejsze synapsy przychodzące:', inc.map(([v, k]) => `od ${nLabel(k)}: ${fmt2(v)}`));
-    line('', 'W macierzy synaps obok podświetlone są wiersz (wychodzące) i kolumna (przychodzące) tego neuronu.', 'nt-note');
+    line('', 'W macierzy synaps obok: na bursztynowo synapsy wychodzące (wiersz neuronu), na morsko przychodzące (kolumna). Reszta jest przygaszona.', 'nt-note');
   }
   function renderMatrix() {
     const cv = el('matrix'), ctx = cv.getContext('2d');
@@ -940,8 +940,22 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
     const fg = css('--fg');
     ctx.strokeStyle = fg; ctx.lineWidth = 2;
     if (hoverN != null) {
-      ctx.strokeRect(1, hoverN * cell + 1, cv.width - 2, cell - 2);
-      ctx.strokeRect(hoverN * cell + 1, 1, cell - 2, cv.height - 2);
+      const h = hoverN;
+      // dim everything, then bring back the neuron's row (outgoing) and column (incoming) as faint bands
+      ctx.globalAlpha = 0.72; ctx.fillStyle = surf; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.08; ctx.fillStyle = fg;
+      ctx.fillRect(0, h * cell, cv.width, cell); ctx.fillRect(h * cell, 0, cell, cv.height);
+      ctx.globalAlpha = 1;
+      const draw = (i, j, color) => {
+        const v = sigma[i * N + j]; if (v <= 1e-3) return;
+        ctx.globalAlpha = 0.35 + 0.65 * (v / max); ctx.fillStyle = color;
+        ctx.fillRect(j * cell + 0.5, i * cell + 0.5, cell - 1, cell - 1);
+        ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+        ctx.strokeRect(j * cell - 1, i * cell - 1, cell + 2, cell + 2);
+      };
+      for (let j = 0; j < N; j++) draw(h, j, spk);   // outgoing: row h
+      for (let i = 0; i < N; i++) draw(i, h, bel);   // incoming: column h
+      ctx.strokeStyle = fg; ctx.lineWidth = 2;
     }
     if (hoverCell) ctx.strokeRect(hoverCell[1] * cell, hoverCell[0] * cell, cell, cell);
   }
