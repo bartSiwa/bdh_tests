@@ -9,3 +9,23 @@ ViT,7,9.94,84.23,0.4671
 ViT,8,11.37,85.67,0.4253
 ViT,9,12.89,86.67,0.3944
 ViT,10,14.39,86.71,0.3797
+BDH-Vision,1,9.42,71.5,1.0253
+BDH-Vision,2,18.73,80.44,0.5926
+BDH-Vision,3,27.91,81.89,0.4845
+BDH-Vision,4,36.67,83.86,0.4262
+BDH-Vision,5,45.15,86.15,0.3831
+BDH-Vision,6,53.86,87.33,0.3475
+BDH-Vision,7,62.42,88.78,0.3147
+BDH-Vision,8,71.41,89.46,0.2869
+BDH-Vision,9,80.3,89.67,0.2644
+BDH-Vision,10,89.5,89.98,0.2553
+BDH-Vision przyczynowy,1,8.92,71.75,0.971
+BDH-Vision przyczynowy,2,17.68,80.64,0.5748
+BDH-Vision przyczynowy,3,26.59,82.44,0.4681
+BDH-Vision przyczynowy,4,35.49,84.33,0.4175
+BDH-Vision przyczynowy,5,44.98,85.82,0.3751
+BDH-Vision przyczynowy,6,54.66,87.47,0.3449
+BDH-Vision przyczynowy,7,63.68,88.8,0.3129
+BDH-Vision przyczynowy,8,73.41,89.34,0.283
+BDH-Vision przyczynowy,9,82.54,89.81,0.2623
+BDH-Vision przyczynowy,10,91.95,90.08,0.2527
