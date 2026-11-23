@@ -288,7 +288,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <li><b>Propagacja.</b> Impuls z <i class="v">j</i> idzie stałym grafem G<sub>x</sub> do <i class="v">k</i>: „dolar to waluta”, reguła wyuczona w treningu. Rośnie przekonanie X(<i class="v">k</i>), choć słowo „waluta” w tekście nie padło.</li>
     </ol>
     <div class="col">
-      <p>Praca zapisuje te dwa kroki jako reguły: \(X(<i class="v">i</i>), \sigma(i,j) \to A(<i class="v">j</i>)\) (odczyt, wkład \(X(<i class="v">i</i>)\sigma(i,j)\)) oraz \(Y(<i class="v">i</i>), X(<i class="v">j</i>) \to \sigma(i,j)\) (zapis, przyrost \(Y(<i class="v">i</i>)X(<i class="v">j</i>)\)). Autorzy nazywają to <b>modus ponens</b>: „wiem, że <i class="v">i</i>; w tym kontekście <i class="v">i</i> prowadzi do <i class="v">j</i>; więc <i class="v">j</i>”. Synapsy dostarczają implikacji z bieżącego tekstu, a grafy implikacji z wiedzy. Rozumowanie to łańcuchy takich kroków, przechodzące na zmianę przez σ, G<sub>y</sub> i G<sub>x</sub>. W pracy widać synapsy, które zachowują się dokładnie tak: rosną przy nazwach walut po angielsku, francusku, hiszpańsku i portugalsku, a potem utrzymują wartość, choć same neurony już ucichły.</p>
+      <p>Praca zapisuje te dwa kroki jako reguły: \(X(i), \sigma(i,j) \to A(j)\) (odczyt, wkład \(X(i)\sigma(i,j)\)) oraz \(Y(i), X(j) \to \sigma(i,j)\) (zapis, przyrost \(Y(i)X(j)\)). Autorzy nazywają to <b>modus ponens</b>: „wiem, że <i class="v">i</i>; w tym kontekście <i class="v">i</i> prowadzi do <i class="v">j</i>; więc <i class="v">j</i>”. Synapsy dostarczają implikacji z bieżącego tekstu, a grafy implikacji z wiedzy. Rozumowanie to łańcuchy takich kroków, przechodzące na zmianę przez σ, G<sub>y</sub> i G<sub>x</sub>. W pracy widać synapsy, które zachowują się dokładnie tak: rosną przy nazwach walut po angielsku, francusku, hiszpańsku i portugalsku, a potem utrzymują wartość, choć same neurony już ucichły.</p>
     </div>
 
     <div class="ideas">
@@ -312,7 +312,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <div class="eqrow"><div>\[ \sigma_{t,l} = \big(\sigma_{t-1,l} + (y_{t,l-1}\, x_{t,l}^{\top}) \odot G_s\big)\, U \]</div><span class="tag">zapis Hebba</span></div>
       <div class="eqrow"><div>\[ x_{t,l} = x_{t,l-1} + \big((G_x^{e} - G_x^{i})\, y_{t,l-1}\big)^+ \]</div><span class="tag">propagacja: G<sub>x</sub></span></div>
       <div class="eqrow"><div>\[ y_{t,l} = \big((G_y^{e} - G_y^{i})\, \sigma_{t-1,l}\, x_{t,l}\big)^+ \odot x_{t,l} \]</div><span class="tag">odczyt σ, zapłon: G<sub>y</sub></span></div>
-      <p class="small muted">Iloczyn \(\sigma_{t-1,l}\,x_{t,l}\) to poparcie A z kontekstu (z dokładnością do transpozycji: \(A(<i class="v">j</i>) = \sum_i X(<i class="v">i</i>)\,\sigma(i,j)\)). Każde mnożenie dotyczy tylko par sąsiadujących neuronów, więc wszystko da się policzyć lokalnie, jak w sieci biologicznej. Autorzy pokazują też, że te reguły odpowiadają prostym „reakcjom chemicznym” między neuronami.</p>
+      <p class="small muted">Iloczyn \(\sigma_{t-1,l}\,x_{t,l}\) to poparcie A z kontekstu (z dokładnością do transpozycji: \(A(j) = \sum_i X(i)\,\sigma(i,j)\)). Każde mnożenie dotyczy tylko par sąsiadujących neuronów, więc wszystko da się policzyć lokalnie, jak w sieci biologicznej. Autorzy pokazują też, że te reguły odpowiadają prostym „reakcjom chemicznym” między neuronami.</p>
     </div>
 
     <div class="col">
