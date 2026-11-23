@@ -67,6 +67,8 @@ section.chapter { display: flex; flex-direction: column; gap: 2rem; }
 .sym.x { color: var(--belief); }
 .sym.y { color: var(--spike); }
 @media (max-width: 640px) { .gl { grid-template-columns: 1fr; } }
+.v { font-family: "STIX Two Text", Cambria, Georgia, "Times New Roman", serif; font-style: italic; font-weight: 600; font-size: 1.1em; padding-inline: 0.06em; color: var(--fg); }
+.sym .v { color: inherit; font-size: 1em; }
 ol.rounds { margin: 0; padding-left: 1.4em; max-width: 68ch; display: flex; flex-direction: column; gap: 0.55rem; }
 
 /* step by step */
@@ -222,24 +224,24 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <p class="small">Model to <b>n neuronów</b> (w pracy 32 768 i więcej). Każda wielkość poniżej jest <b>nieujemną ilością</b>, czymś jak częstotliwość wyładowań neuronu, a nie liczbą ze znakiem. Hamowanie nie jest ujemną aktywnością, tylko osobnym grafem, którego sygnał odejmuje się u odbiorcy.</p>
       <dl class="gloss">
         <div class="gl">
-          <dt><span class="sym x">X(i)</span> przekonanie</dt>
-          <dd>Na ile model teraz „uważa, że fakt i zachodzi”. Neuron i może oznaczać coś w rodzaju „mowa o walucie” albo „następny znak to samogłoska”. X(i) = 0 znaczy „nie myślę o tym”, duże X(i) znaczy „jestem tego pewien”. Przekonania narastają w kolejnych warstwach i przy danym znaku tylko kilka procent z nich jest niezerowych.</dd>
+          <dt><span class="sym x">X(<i class="v">i</i>)</span> przekonanie</dt>
+          <dd>Na ile model teraz „uważa, że fakt <i class="v">i</i> zachodzi”. Neuron <i class="v">i</i> może oznaczać coś w rodzaju „mowa o walucie” albo „następny znak to samogłoska”. X(<i class="v">i</i>) = 0 znaczy „nie myślę o tym”, duże X(<i class="v">i</i>) znaczy „jestem tego pewien”. Przekonania narastają w kolejnych warstwach i przy danym znaku tylko kilka procent z nich jest niezerowych.</dd>
         </div>
         <div class="gl">
-          <dt><span class="sym">A(i)</span> poparcie z kontekstu</dt>
-          <dd>Ile dowodów na fakt i dostarczył wcześniejszy tekst. A powstaje przez odczyt synaps: przekonania, które są aktywne teraz, przekazują przez synapsy poparcie neuronom, z którymi wcześniej szły w parze. To jest odpowiednik uwagi (attention) w Transformerze.</dd>
+          <dt><span class="sym">A(<i class="v">i</i>)</span> poparcie z kontekstu</dt>
+          <dd>Ile dowodów na fakt <i class="v">i</i> dostarczył wcześniejszy tekst. A powstaje przez odczyt synaps: przekonania, które są aktywne teraz, przekazują przez synapsy poparcie neuronom, z którymi wcześniej szły w parze. To jest odpowiednik uwagi (attention) w Transformerze.</dd>
         </div>
         <div class="gl">
-          <dt><span class="sym y">Y(i)</span> impuls, decyzja</dt>
-          <dd>„Wniosek przyjęty”: neuron i wystrzelił. Y jest bardzo rzadkie i krótkotrwałe, żyje tylko w obrębie jednego znaku. Neuron strzela, gdy dostał dość poparcia A i jednocześnie sam jest przekonaniem (X(i) &gt; 0).</dd>
+          <dt><span class="sym y">Y(<i class="v">i</i>)</span> impuls, decyzja</dt>
+          <dd>„Wniosek przyjęty”: neuron <i class="v">i</i> wystrzelił. Y jest bardzo rzadkie i krótkotrwałe, żyje tylko w obrębie jednego znaku. Neuron strzela, gdy dostał dość poparcia A i jednocześnie sam jest przekonaniem (X(<i class="v">i</i>) &gt; 0).</dd>
         </div>
         <div class="gl">
-          <dt><span class="sym y">σ(i, j)</span> synapsa</dt>
-          <dd>Siła połączenia między parą neuronów, zapisana <b>w trakcie czytania</b>. σ to nie funkcja (w BDH nie ma sigmoidy), tylko macierz liczb n × n: po jednej liczbie na każdą parę neuronów. Rośnie regułą Hebba, gdy neuron i wystrzelił, a neuron j był w tym czasie przekonaniem. Zapamiętuje więc zdarzenie „w tym tekście po i przyszło j”. Każda warstwa ma własne σ. Na początku nowego tekstu σ = 0.</dd>
+          <dt><span class="sym y">σ(<i class="v">i</i>, <i class="v">j</i>)</span> synapsa</dt>
+          <dd>Siła połączenia między parą neuronów, zapisana <b>w trakcie czytania</b>. σ to nie funkcja (w BDH nie ma sigmoidy), tylko macierz liczb n × n: po jednej liczbie na każdą parę neuronów. Rośnie regułą Hebba, gdy neuron <i class="v">i</i> wystrzelił, a neuron <i class="v">j</i> był w tym czasie przekonaniem. Zapamiętuje więc zdarzenie „w tym tekście po <i class="v">i</i> przyszło <i class="v">j</i>”. Każda warstwa ma własne σ. Na początku nowego tekstu σ = 0.</dd>
         </div>
         <div class="gl">
           <dt><span class="sym">G<sub>x</sub>, G<sub>y</sub></span> grafy wiedzy</dt>
-          <dd>Stałe połączenia między neuronami, wyuczone w treningu i potem zamrożone. Każdy ma część pobudzającą i hamującą (G<sup>e</sup> − G<sup>i</sup>). G<sub>y</sub> decyduje, które przekonania wystrzelą przy danym poparciu z kontekstu. G<sub>x</sub> mówi, co wynika z impulsów: „jeśli wystrzelił i, to uwierz w k”. Trzeci graf G<sub>s</sub> określa, które pary neuronów w ogóle mogą mieć synapsę.</dd>
+          <dd>Stałe połączenia między neuronami, wyuczone w treningu i potem zamrożone. Każdy ma część pobudzającą i hamującą (G<sup>e</sup> − G<sup>i</sup>). G<sub>y</sub> decyduje, które przekonania wystrzelą przy danym poparciu z kontekstu. G<sub>x</sub> mówi, co wynika z impulsów: „jeśli wystrzelił <i class="v">i</i>, to uwierz w <i class="v">k</i>”. Trzeci graf G<sub>s</sub> określa, które pary neuronów w ogóle mogą mieć synapsę.</dd>
         </div>
       </dl>
     </div>
@@ -259,7 +261,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
           <circle cx="670" cy="80" r="34" class="box box-x"></circle>
           <text x="670" y="78" text-anchor="middle">k</text><text class="lbl" x="670" y="96" text-anchor="middle">„waluta”</text>
           <path class="wire wire-y" d="M126,80 H342" marker-end="url(#ah2)"></path>
-          <text x="234" y="68" text-anchor="middle">σ(i, j)</text>
+          <text x="234" y="68" text-anchor="middle">σ(<i class="v">i</i>, <i class="v">j</i>)</text>
           <text class="lbl" x="234" y="140" text-anchor="middle">synapsa: zapisana z kontekstu</text>
           <text class="lbl" x="234" y="156" text-anchor="middle">(szybka, zmienia się przy czytaniu)</text>
           <path class="wire" d="M416,80 H632" marker-end="url(#ah2)"></path>
@@ -270,13 +272,13 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       </div>
     </div>
     <ol class="rounds">
-      <li><b>Zapis.</b> Przy „US Dollar” neuron <span class="y">i</span> wystrzelił, a zaraz potem <span class="x">j</span> stał się przekonaniem. Reguła Hebba wzmacnia synapsę σ(i, j). Odtąd w tym tekście obowiązuje skojarzenie „po US idzie Dollar”.</li>
-      <li><b>Odczyt.</b> Kilka zdań dalej znów pojawia się coś o USA i neuron i jest aktywny. Przez synapsę przekazuje poparcie A(j) = X(i)·σ(i, j). Model „przypomina sobie” dolara, choć bieżący tekst go nie wymienia.</li>
-      <li><b>Zapłon.</b> Jeśli j dostał dość poparcia i sam też jest przekonaniem, wystrzeliwuje (Y(j) &gt; 0). Graf G<sub>y</sub> waży tu, które poparcie się liczy, a bramka „tylko jeśli X(j) &gt; 0” sprawia, że strzelają wyłącznie neurony pasujące do bieżącej sytuacji.</li>
-      <li><b>Propagacja.</b> Impuls z j idzie stałym grafem G<sub>x</sub> do k: „dolar to waluta”, reguła wyuczona w treningu. Rośnie przekonanie X(k), choć słowo „waluta” w tekście nie padło.</li>
+      <li><b>Zapis.</b> Przy „US Dollar” neuron <span class="y">i</span> wystrzelił, a zaraz potem <span class="x">j</span> stał się przekonaniem. Reguła Hebba wzmacnia synapsę σ(<i class="v">i</i>, <i class="v">j</i>). Odtąd w tym tekście obowiązuje skojarzenie „po US idzie Dollar”.</li>
+      <li><b>Odczyt.</b> Kilka zdań dalej znów pojawia się coś o USA i neuron <i class="v">i</i> jest aktywny. Przez synapsę przekazuje poparcie A(<i class="v">j</i>) = X(<i class="v">i</i>)·σ(<i class="v">i</i>, <i class="v">j</i>). Model „przypomina sobie” dolara, choć bieżący tekst go nie wymienia.</li>
+      <li><b>Zapłon.</b> Jeśli <i class="v">j</i> dostał dość poparcia i sam też jest przekonaniem, wystrzeliwuje (Y(<i class="v">j</i>) &gt; 0). Graf G<sub>y</sub> waży tu, które poparcie się liczy, a bramka „tylko jeśli X(<i class="v">j</i>) &gt; 0” sprawia, że strzelają wyłącznie neurony pasujące do bieżącej sytuacji.</li>
+      <li><b>Propagacja.</b> Impuls z <i class="v">j</i> idzie stałym grafem G<sub>x</sub> do <i class="v">k</i>: „dolar to waluta”, reguła wyuczona w treningu. Rośnie przekonanie X(<i class="v">k</i>), choć słowo „waluta” w tekście nie padło.</li>
     </ol>
     <div class="col">
-      <p>Praca zapisuje te dwa kroki jako reguły: \(X(i), \sigma(i,j) \to A(j)\) (odczyt, wkład \(X(i)\sigma(i,j)\)) oraz \(Y(i), X(j) \to \sigma(i,j)\) (zapis, przyrost \(Y(i)X(j)\)). Autorzy nazywają to <b>modus ponens</b>: „wiem, że i; w tym kontekście i prowadzi do j; więc j”. Synapsy dostarczają implikacji z bieżącego tekstu, a grafy implikacji z wiedzy. Rozumowanie to łańcuchy takich kroków, przechodzące na zmianę przez σ, G<sub>y</sub> i G<sub>x</sub>. W pracy widać synapsy, które zachowują się dokładnie tak: rosną przy nazwach walut po angielsku, francusku, hiszpańsku i portugalsku, a potem utrzymują wartość, choć same neurony już ucichły.</p>
+      <p>Praca zapisuje te dwa kroki jako reguły: \(X(<i class="v">i</i>), \sigma(i,j) \to A(<i class="v">j</i>)\) (odczyt, wkład \(X(<i class="v">i</i>)\sigma(i,j)\)) oraz \(Y(<i class="v">i</i>), X(<i class="v">j</i>) \to \sigma(i,j)\) (zapis, przyrost \(Y(<i class="v">i</i>)X(<i class="v">j</i>)\)). Autorzy nazywają to <b>modus ponens</b>: „wiem, że <i class="v">i</i>; w tym kontekście <i class="v">i</i> prowadzi do <i class="v">j</i>; więc <i class="v">j</i>”. Synapsy dostarczają implikacji z bieżącego tekstu, a grafy implikacji z wiedzy. Rozumowanie to łańcuchy takich kroków, przechodzące na zmianę przez σ, G<sub>y</sub> i G<sub>x</sub>. W pracy widać synapsy, które zachowują się dokładnie tak: rosną przy nazwach walut po angielsku, francusku, hiszpańsku i portugalsku, a potem utrzymują wartość, choć same neurony już ucichły.</p>
     </div>
 
     <div class="ideas">
@@ -300,7 +302,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <div class="eqrow"><div>\[ \sigma_{t,l} = \big(\sigma_{t-1,l} + (y_{t,l-1}\, x_{t,l}^{\top}) \odot G_s\big)\, U \]</div><span class="tag">zapis Hebba</span></div>
       <div class="eqrow"><div>\[ x_{t,l} = x_{t,l-1} + \big((G_x^{e} - G_x^{i})\, y_{t,l-1}\big)^+ \]</div><span class="tag">propagacja: G<sub>x</sub></span></div>
       <div class="eqrow"><div>\[ y_{t,l} = \big((G_y^{e} - G_y^{i})\, \sigma_{t-1,l}\, x_{t,l}\big)^+ \odot x_{t,l} \]</div><span class="tag">odczyt σ, zapłon: G<sub>y</sub></span></div>
-      <p class="small muted">Iloczyn \(\sigma_{t-1,l}\,x_{t,l}\) to poparcie A z kontekstu (z dokładnością do transpozycji: \(A(j) = \sum_i X(i)\,\sigma(i,j)\)). Każde mnożenie dotyczy tylko par sąsiadujących neuronów, więc wszystko da się policzyć lokalnie, jak w sieci biologicznej. Autorzy pokazują też, że te reguły odpowiadają prostym „reakcjom chemicznym” między neuronami.</p>
+      <p class="small muted">Iloczyn \(\sigma_{t-1,l}\,x_{t,l}\) to poparcie A z kontekstu (z dokładnością do transpozycji: \(A(<i class="v">j</i>) = \sum_i X(<i class="v">i</i>)\,\sigma(i,j)\)). Każde mnożenie dotyczy tylko par sąsiadujących neuronów, więc wszystko da się policzyć lokalnie, jak w sieci biologicznej. Autorzy pokazują też, że te reguły odpowiadają prostym „reakcjom chemicznym” między neuronami.</p>
     </div>
 
     <div class="col">
