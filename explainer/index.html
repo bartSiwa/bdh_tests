@@ -690,6 +690,21 @@ x = self.ln(x + y)</pre>
         <li>Równoważność z wersją grafową zachodzi „up to placement of layer norms” (§3.4, Obs. 4).</li>
       </ul>
       <p class="callout small"><b>Wniosek.</b> To się potwierdza: kod różni się od równań pracy dokładnie w tym miejscu, a autorzy piszą, że bez LayerNormów model się nie trenuje. Tego praca nie mówi: że przeniesiono samo ReLU ani że wersja z Eq. (8) nie działa. Zmieniono położenie rezyduum i LayerNorm, a ReLU obejmuje teraz całą sumę zamiast przyrostu. Czy to było konieczne do treningu, można sprawdzić tylko eksperymentem.</p>
+      <h3 id="eq8-wynik" style="margin-top:1.2rem">Eksperyment: równanie (8) kontra <code>bdh.py</code></h3>
+      <p class="small">Napisałem wariant BDH dokładnie według równania (8) (plik <code>experiments/bdh_eq8.py</code>): te same macierze, ten sam rozmiar (6 warstw, d = 128, n = 4×1024), ten sam trening (tiny Shakespeare w bajtach, 800 kroków, ok. 42 minuty na CPU). Różni się tylko to, gdzie stoją rezyduum i LayerNorm. Każdy wariant trenowałem z dwoma ziarnami losowymi.</p>
+      <div class="tbl"><table class="diff">
+        <thead><tr><th></th><th>Kod (<code>bdh.py</code>)</th><th>Praca, Eq. (8)</th></tr></thead>
+        <tbody>
+          <tr><th>Strata walidacyjna, ziarno 1</th><td>1,560</td><td>1,674</td></tr>
+          <tr><th>Strata walidacyjna, ziarno 2</th><td>1,564</td><td>1,671</td></tr>
+          <tr><th>Bity na znak (średnio)</th><td>2,25</td><td>2,41</td></tr>
+          <tr><th>Aktywne neurony x, warstwy 1→6</th><td>27% → 31%, stabilnie</td><td>26% → 58%, rośnie</td></tr>
+          <tr><th>Aktywne impulsy y, warstwy 1→6</th><td>8% → 9%</td><td>6% → 19%</td></tr>
+          <tr><th>Norma ‖x‖, warstwy 1→6</th><td>13 → 11</td><td>16 → 56</td></tr>
+          <tr><th>Strata na pozycjach 1024–2048</th><td>3,11</td><td>3,10</td></tr>
+        </tbody>
+      </table></div>
+      <p class="callout small"><b>Wynik.</b> Wersja z równania (8) <b>trenuje się</b>, więc nie jest prawdą, że „bez przeniesienia nie działa”. Jest jednak wyraźnie gorsza: o ok. 0,11 nata straty. To dużo więcej niż rozrzut między ziarnami (0,004), więc to nie przypadek. Przyczynę widać w statystykach. W równaniu (8) x tylko się dodaje i nigdy nie maleje, bo ReLU obejmuje sam przyrost. Z warstwy na warstwę aktywnych neuronów przybywa (do 58%), a norma x rośnie czterokrotnie. Model traci rzadkość, którą BDH miał mieć. W kodzie x jest liczony od nowa w każdej warstwie ze znormalizowanego v, więc rzadkość (ok. 30% x, ok. 8% y) i skala zostają stałe. Na długim kontekście obie wersje psują się tak samo, bo obie nie mają zanikania U ani treningu na długich sekwencjach. Zastrzeżenie: to mały model i krótki trening, a hiperparametry dobierano pod <code>bdh.py</code>.</p>
     </div>
 
     <div class="col" id="praca-kod">
@@ -742,7 +757,7 @@ x = self.ln(x + y)</pre>
       <b>Co z tego wynika dla naszych wyników</b>
       <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
         <li>Brak ALiBi i brak treningu z BPTT tłumaczą, dlaczego BDH w naszym teście tracił jakość na tekście dłuższym niż 256 bajtów. To słabość publicznego kodu, a nie architektury opisanej w pracy.</li>
-        <li>Wpływ pierwszej różnicy, czyli tego, gdzie stoi rezyduum, sprawdza nasz osobny eksperyment: BDH z równania (8) obok <code>bdh.py</code>, po dwa ziarna losowe. Wynik dopiszę tutaj po treningu.</li>
+        <li>Wpływ pierwszej różnicy, czyli tego, gdzie stoi rezyduum, sprawdza nasz osobny eksperyment: BDH z równania (8) obok <code>bdh.py</code>, po dwa ziarna losowe. Wynik: wersja z pracy trenuje się, ale jest gorsza o ok. 0,11 nata i traci rzadkość z warstwy na warstwę (<a href="#eq8-wynik">szczegóły wyżej</a>).</li>
       </ul>
     </div>
   </section>
