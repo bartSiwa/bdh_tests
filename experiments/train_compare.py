@@ -1,6 +1,7 @@
 """Train BDH / GPT-2-style / LSTM on tiny Shakespeare (bytes) under identical settings.
 
-usage: python experiments/train_compare.py MODEL STEPS TAG
+usage: python experiments/train_compare.py MODEL STEPS TAG [SEED]
+(default seeds: torch 1337, data order 42; with SEED: torch SEED, data order SEED + 1)
 """
 import json
 import math
@@ -26,6 +27,10 @@ def make(name):
     if name == "bdh":
         return bdh.BDH(bdh.BDHConfig(n_layer=6, n_embd=128, n_head=4,
                                      mlp_internal_dim_multiplier=32, dropout=0.1))
+    if name == "bdh_eq8":
+        from bdh_eq8 import BDHEq8
+        return BDHEq8(bdh.BDHConfig(n_layer=6, n_embd=128, n_head=4,
+                                    mlp_internal_dim_multiplier=32, dropout=0.1))
     if name == "gpt2":
         return models.GPT2(n_layer=8, d=128, nh=4, block_size=BLOCK, dropout=0.1)
     if name == "lstm":
@@ -64,13 +69,14 @@ def lr_at(step, total):
 
 def main():
     name, steps, tag = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-    torch.manual_seed(1337)
+    seed = int(sys.argv[4]) if len(sys.argv) > 4 else None
+    torch.manual_seed(1337 if seed is None else seed)
     model = make(name)
     n_params = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WD)
-    gen = torch.Generator().manual_seed(42)
+    gen = torch.Generator().manual_seed(42 if seed is None else seed + 1)
     log = {"model": name, "params": n_params, "steps": steps, "batch": BATCH,
-           "block": BLOCK, "curve": []}
+           "block": BLOCK, "seed": seed, "curve": []}
     print(f"{tag}: {name} params={n_params}", flush=True)
     t0, train_time, run_loss = time.time(), 0.0, []
     for step in range(steps + 1):
