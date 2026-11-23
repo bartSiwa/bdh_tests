@@ -108,6 +108,14 @@ button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg
 .pane { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
 .pane h4 { margin: 0; font-size: var(--step--1); font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 #neurons svg, #matrix-wrap canvas { display: block; width: 100%; height: auto; }
+#neurons, #matrix-wrap { position: relative; }
+#neurons svg, #matrix-wrap canvas { cursor: crosshair; touch-action: manipulation; }
+.ntip { position: absolute; z-index: 3; pointer-events: none; width: max-content; max-width: min(300px, 90%); background: var(--surface); border: 1px solid var(--fg); border-radius: 8px; padding: 0.55rem 0.7rem; box-shadow: 0 6px 20px rgba(0,0,0,0.18); font-size: var(--step--1); line-height: 1.45; display: flex; flex-direction: column; gap: 0.2rem; }
+.ntip b { font-weight: 600; }
+.nt-h { font-family: var(--font-mono); font-weight: 500; }
+.nt-note { color: var(--muted); }
+.nt-item { font-family: var(--font-mono); padding-left: 0.6em; }
+.ntip[hidden] { display: none; }
 .preds { display: flex; flex-direction: column; gap: 0.4rem; }
 .pred { display: grid; grid-template-columns: 7.5em 1fr 3.5em; gap: 0.5rem; align-items: center; font-family: var(--font-mono); font-size: var(--step--1); }
 .pred .bar { height: 10px; border-radius: 3px; background: var(--spike-soft); position: relative; overflow: hidden; }
@@ -480,12 +488,12 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
         <div class="pane">
           <h4>Neurony</h4>
           <div id="neurons"></div>
-          <div class="legend"><span><i style="background:var(--belief)"></i>bieżące słowo (x)</span><span><i style="background:var(--spike)"></i>poparcie z synaps (A)</span></div>
+          <div class="legend"><span><i style="background:var(--belief)"></i>bieżące słowo (x)</span><span><i style="background:var(--spike)"></i>poparcie z synaps (A)</span><span>najedź lub dotknij neuronu, żeby zobaczyć szczegóły</span></div>
         </div>
         <div class="pane">
           <h4>Synapsy σ (48 × 48)</h4>
           <div id="matrix-wrap"><canvas id="matrix" width="480" height="480" role="img" aria-label="Macierz synaps: wiersz to neuron nadawca, kolumna to neuron odbiorca"></canvas></div>
-          <div class="legend"><span><i style="background:var(--belief)"></i>siła synapsy</span><span><i style="background:var(--spike)"></i>zapisane w tym kroku</span></div>
+          <div class="legend"><span><i style="background:var(--belief)"></i>siła synapsy</span><span><i style="background:var(--spike)"></i>zapisane w tym kroku</span><span>najedź na komórkę: wiersz = nadawca, kolumna = odbiorca</span></div>
         </div>
         <div class="pane">
           <h4>Co synapsy podpowiadają jako następne</h4>
@@ -780,6 +788,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
   ];
   const el = (id) => document.getElementById(id);
   const textIn = el('text'), presetSel = el('preset'), decayIn = el('decay');
+  let hoverN = null, hoverCell = null, lastA = null;
   let tokens = [], t = 0, sigma = new Float32Array(N * N), lastWrites = [], prevX = null, timer = null, U = 1;
 
   function neuronsOf(word) {
@@ -839,9 +848,10 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
     if (focusIdx != null) { const b = el('tokens').children[focusIdx]; if (b) b.focus({preventScroll: true}); }
   }
   function renderNeurons(A) {
+    lastA = A;
     const box = el('neurons'); box.replaceChildren();
     const rows = Math.ceil(N / COLS), W = 360, H = rows * 30 + 6;
-    const svg = mk('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Siatka 48 neuronów'});
+    const svg = mk('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Siatka 48 neuronów; najedź na neuron, żeby zobaczyć szczegóły'});
     const maxA = Math.max(...A, 1e-6);
     const cur = new Set(prevX || []);
     for (let i = 0; i < N; i++) {
@@ -850,7 +860,63 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
       if (a > 0.02) mk('circle', {cx, cy, r: 13, fill: 'var(--spike)', opacity: (0.15 + 0.75 * a).toFixed(2)}, svg);
       mk('circle', {cx, cy, r: 7.5, fill: cur.has(i) ? 'var(--belief)' : 'var(--surface)', stroke: cur.has(i) ? 'var(--belief)' : 'var(--muted)', 'stroke-width': 1.2}, svg);
     }
+    const ring = mk('circle', {r: 12, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, visibility: 'hidden'}, svg);
     box.append(svg);
+    const tip = document.createElement('div'); tip.className = 'ntip'; tip.hidden = true; box.append(tip);
+    const pick = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+      const c = Math.round((x - 15) / 30), rw = Math.round((y - 18) / 30);
+      if (c < 0 || c >= COLS || rw < 0 || rw >= rows) return null;
+      const i = rw * COLS + c, cx = 15 + c * 30, cy = 18 + rw * 30;
+      return (i < N && Math.hypot(x - cx, y - cy) <= 14) ? i : null;
+    };
+    const show = (i) => {
+      hoverN = i;
+      if (i == null) { tip.hidden = true; ring.setAttribute('visibility', 'hidden'); renderMatrix(); return; }
+      const cx = 15 + (i % COLS) * 30, cy = 18 + Math.floor(i / COLS) * 30;
+      ring.setAttribute('cx', cx); ring.setAttribute('cy', cy); ring.setAttribute('visibility', 'visible');
+      fillNeuronTip(tip, i);
+      const r = svg.getBoundingClientRect(), sc = r.width / W;
+      tip.hidden = false;
+      placeTip(tip, box, cx * sc, cy * sc, 18);
+      renderMatrix();
+    };
+    svg.addEventListener('pointermove', (ev) => { const i = pick(ev); if (i !== hoverN) show(i); });
+    svg.addEventListener('pointerdown', (ev) => show(pick(ev)));
+    svg.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') show(null); });
+    if (hoverN != null) show(hoverN);
+  }
+  function placeTip(tip, box, x, y, gap) {
+    // prefer right of the point (may overflow into the next pane), else left, else below; never off-screen
+    const br = box.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, vw = document.documentElement.clientWidth;
+    let left = x + gap, top = y - 14;
+    if (br.left + left + tw > vw - 8) left = x - gap - tw;
+    if (br.left + left < 8) { left = Math.max(8 - br.left, Math.min(x - tw / 2, vw - 8 - br.left - tw)); top = y + gap; }
+    tip.style.left = left + 'px'; tip.style.top = Math.max(-th / 2, top) + 'px';
+  }
+  function wordsOf(i) { return [...new Set(tokens)].filter((w) => neuronsOf(w).includes(i)); }
+  function nLabel(i) { const ws = wordsOf(i); return `#${i + 1}` + (ws.length ? ` (${ws.join(', ')})` : ''); }
+  const fmt2 = (v) => v.toFixed(2).replace('.', ',');
+  function fillNeuronTip(tip, i) {
+    tip.replaceChildren();
+    const line = (label, text, cls) => { const d = document.createElement('div'); if (label) { const b = document.createElement('b'); b.textContent = label + ' '; d.append(b); } d.append(document.createTextNode(text)); if (cls) d.className = cls; tip.append(d); };
+    const h = document.createElement('div'); h.className = 'nt-h'; h.textContent = `Neuron #${i + 1}`; tip.append(h);
+    const ws = wordsOf(i);
+    line('Słowa:', ws.length ? ws.join(', ') : 'żadne słowo z tego tekstu');
+    const active = (prevX || []).includes(i);
+    line('Teraz:', active ? `aktywny, przekonanie x = 1 (bieżące słowo „${tokens[t - 1]}”)` : 'nieaktywny, x = 0');
+    line('Poparcie z synaps A:', fmt2(lastA ? lastA[i] : 0));
+    const top = (arr) => arr.map((v, k) => [v, k]).filter(([v]) => v > 1e-3).sort((a, b) => b[0] - a[0]).slice(0, 3);
+    const out = top(Array.from({length: N}, (_, j) => sigma[i * N + j]));
+    const inc = top(Array.from({length: N}, (_, k) => sigma[k * N + i]));
+    const list = (label, items) => {
+      line(label, items.length ? '' : 'brak');
+      items.forEach((txt) => line('', txt, 'nt-item'));
+    };
+    list('Najsilniejsze synapsy wychodzące:', out.map(([v, j]) => `do ${nLabel(j)}: ${fmt2(v)}`));
+    list('Najsilniejsze synapsy przychodzące:', inc.map(([v, k]) => `od ${nLabel(k)}: ${fmt2(v)}`));
+    line('', 'W macierzy obok: wiersz to synapsy wychodzące, kolumna przychodzące.', 'nt-note');
   }
   function renderMatrix() {
     const cv = el('matrix'), ctx = cv.getContext('2d');
@@ -868,7 +934,39 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
       ctx.fillRect(j * cell + 0.5, i * cell + 0.5, cell - 1, cell - 1);
     }
     ctx.globalAlpha = 1;
+    const fg = css('--fg');
+    ctx.strokeStyle = fg; ctx.lineWidth = 2;
+    if (hoverN != null) {
+      ctx.strokeRect(1, hoverN * cell + 1, cv.width - 2, cell - 2);
+      ctx.strokeRect(hoverN * cell + 1, 1, cell - 2, cv.height - 2);
+    }
+    if (hoverCell) ctx.strokeRect(hoverCell[1] * cell, hoverCell[0] * cell, cell, cell);
   }
+  (function matrixHover() {
+    const cv = el('matrix'), wrap = el('matrix-wrap');
+    const tip = document.createElement('div'); tip.className = 'ntip'; tip.hidden = true; wrap.append(tip);
+    const pick = (ev) => {
+      const r = cv.getBoundingClientRect();
+      const j = Math.floor((ev.clientX - r.left) / r.width * N), i = Math.floor((ev.clientY - r.top) / r.height * N);
+      return (i >= 0 && i < N && j >= 0 && j < N) ? [i, j] : null;
+    };
+    const show = (c) => {
+      hoverCell = c;
+      if (!c) { tip.hidden = true; renderMatrix(); return; }
+      const [i, j] = c, r = cv.getBoundingClientRect(), cell = r.width / N;
+      tip.replaceChildren();
+      const h = document.createElement('div'); h.className = 'nt-h'; h.textContent = `Synapsa σ(#${i + 1} → #${j + 1}) = ${fmt2(sigma[i * N + j])}`; tip.append(h);
+      const a = document.createElement('div'); a.textContent = `Nadawca: ${nLabel(i)}`; tip.append(a);
+      const b = document.createElement('div'); b.textContent = `Odbiorca: ${nLabel(j)}`; tip.append(b);
+      const n = document.createElement('div'); n.className = 'nt-note'; n.textContent = sigma[i * N + j] > 1e-3 ? 'Rośnie, gdy po słowie z nadawcą przychodzi słowo z odbiorcą.' : 'Pusta: ta para nie wystąpiła po sobie w tekście.'; tip.append(n);
+      tip.hidden = false;
+      placeTip(tip, wrap, (j + 0.5) * cell, (i + 0.5) * cell, cell + 8);
+      renderMatrix();
+    };
+    cv.addEventListener('pointermove', (ev) => { const c = pick(ev); if (!hoverCell || !c || c[0] !== hoverCell[0] || c[1] !== hoverCell[1]) show(c); });
+    cv.addEventListener('pointerdown', (ev) => show(pick(ev)));
+    cv.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') show(null); });
+  })();
   function renderPreds(A) {
     const box = el('preds'); box.replaceChildren();
     const ps = predictions(A);
