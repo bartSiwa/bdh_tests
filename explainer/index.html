@@ -131,6 +131,9 @@ th, td { text-align: left; vertical-align: top; padding: 0.55rem 0.7rem; border-
 thead th { font-family: var(--font-mono); font-weight: 500; color: var(--muted); letter-spacing: 0.03em; }
 td.bdh, th.bdh { background: var(--belief-soft); }
 tbody th { font-weight: 600; }
+table.diff { min-width: 560px; }
+table.diff tbody th { white-space: nowrap; }
+.callout ul { max-width: 68ch; }
 
 /* math */
 .math-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; overflow-x: auto; display: flex; flex-direction: column; gap: 0.75rem; }
@@ -445,8 +448,8 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <dl class="notation">
         <dt>\(d\)</dt><dd>wymiar wektora komunikatu v (u nas 128)</dd>
         <dt>\(n\)</dt><dd>liczba neuronów (u nas 4096; w kodzie <code>n_head · N</code>)</dd>
-        <dt>\(D_x, D_y \in \mathbb{R}^{d\times n}\)</dt><dd>rozwinięcie d → n (<code>encoder</code>, <code>encoder_v</code>)</dd>
-        <dt>\(E \in \mathbb{R}^{n\times d}\)</dt><dd>kompresja n → d (<code>decoder</code>)</dd>
+        <dt>\(D_x, D_y \in \mathbb{R}^{d\times n}\)</dt><dd>rozwinięcie d → n (w repozytorium <code>encoder</code>, <code>encoder_v</code>; w pracy nazwy są odwrotne, zob. niżej)</dd>
+        <dt>\(E \in \mathbb{R}^{n\times d}\)</dt><dd>kompresja n → d (w repozytorium <code>decoder</code>)</dd>
         <dt>\(\rho_t \in \mathbb{R}^{n\times d}\)</dt><dd>stan synaps jednej warstwy po t tokenach</dd>
         <dt>\(R_t\)</dt><dd>obrót RoPE dla pozycji t (pary neuronów obracane o kąt t·ω)</dd>
         <dt>\((\cdot)^+,\ \mathrm{LN}\)</dt><dd>ReLU oraz LayerNorm bez parametrów</dd>
@@ -539,11 +542,57 @@ x = self.ln(x + y)</pre>
       <p class="callout small"><b>Wniosek.</b> To się potwierdza: kod różni się od równań pracy dokładnie w tym miejscu, a autorzy piszą, że bez LayerNormów model się nie trenuje. Tego praca nie mówi: że przeniesiono samo ReLU ani że wersja z Eq. (8) nie działa. Zmieniono położenie rezyduum i LayerNorm, a ReLU obejmuje teraz całą sumę zamiast przyrostu. Czy to było konieczne do treningu, można sprawdzić tylko eksperymentem.</p>
     </div>
 
-    <div class="col">
-      <h3>Pozostałe różnice między pracą a kodem</h3>
-      <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.4rem">
-        <li>W pracy zapis ma zanikanie, \(\rho_t = (\rho_{t-1} + v^\ast x^\top)\,U\) (RoPE albo ALiBi). Kod ma tylko obrót RoPE, bez tłumienia.</li>
-        <li>Graf BDH (wersja „mózgowa”) ma też maskę \(G_s\) dozwolonych synaps. W BDH-GPU \(G_s\) to same jedynki: każda para neuronów może mieć synapsę.</li>
+    <div class="col" id="praca-kod">
+      <h3>Wszystkie różnice między pracą a kodem</h3>
+      <p>Porównałem równania z pracy (Def. 4 i Eq. 8), listing PyTorch z dodatku E pracy i plik <code>bdh.py</code> z repozytorium. Różnice dzielą się na trzy grupy.</p>
+    </div>
+
+    <div class="math-block">
+      <h3>1. Równania z pracy a kod</h3>
+      <div class="tbl"><table class="diff">
+        <thead><tr><th></th><th>Praca (Def. 4, Eq. 8)</th><th>Kod (<code>bdh.py</code> i dodatek E)</th></tr></thead>
+        <tbody>
+          <tr><th>Połączenie rezydualne</th><td>w neuronach: \(x_l = x_{l-1} + (D_x v^\ast)^+\), x kumuluje się między warstwami</td><td>w 128-wymiarowym v: \(v_l = \mathrm{LN}(v_{l-1} + \mathrm{LN}(yE))\), a \(x_l = (v_l D_x)^+\) liczone od nowa</td></tr>
+          <tr><th>ReLU obejmuje</th><td>tylko przyrost x</td><td>całą sumę</td></tr>
+          <tr><th>Wartości w uwadze</th><td>\(v^\ast = \mathrm{LN}(Ey)\), sam nowy komunikat</td><td>całe v razem z rezyduum</td></tr>
+          <tr><th>Wyjście (logity)</th><td>z \(v^\ast_L = \mathrm{LN}(E y_L)\)</td><td>z rezydualnego v</td></tr>
+          <tr><th>Zanikanie U</th><td>RoPE albo ALiBi, czyli tłumienie starych synaps</td><td>tylko obrót RoPE, bez tłumienia</td></tr>
+          <tr><th>Głowy</th><td>równania bez głów</td><td>4 głowy: neurony podzielone na bloki, wspólne wartości</td></tr>
+          <tr><th>Dropout</th><td>brak w równaniach</td><td>na impulsach y</td></tr>
+          <tr><th>Maska synaps \(G_s\)</th><td>w wersji grafowej ogranicza, które pary neuronów mogą mieć synapsę</td><td>same jedynki: każda para może</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small muted">Parametry są w obu wersjach identyczne: te same trzy macierze o tych samych rozmiarach. Różni się tylko to, gdzie stoją rezyduum, LayerNorm i zanikanie. Autorzy piszą przy kodzie: „The placement of layer norms and residual connections is modified with respect to Eq. (8)”.</p>
+    </div>
+
+    <div class="math-block">
+      <h3>2. Repozytorium a listing w pracy</h3>
+      <p class="small">Obliczenia w <code>bdh.py</code> i w dodatku E są praktycznie takie same, łącznie z domyślnym rozmiarem (d = 256, n = 32 768, 4 głowy). Różnią się nazwy macierzy, co łatwo myli:</p>
+      <div class="tbl"><table class="diff">
+        <thead><tr><th>Symbol</th><th>Nazwa w pracy</th><th>Nazwa w repozytorium</th><th>Co robi</th></tr></thead>
+        <tbody>
+          <tr><th>\(D_x\)</th><td><code>decoder_x</code></td><td><code>encoder</code></td><td>d → n, budzi neurony x</td></tr>
+          <tr><th>\(D_y\)</th><td><code>decoder_y</code></td><td><code>encoder_v</code></td><td>d → n, daje impulsy y</td></tr>
+          <tr><th>\(E\)</th><td><code>encoder</code></td><td><code>decoder</code></td><td>n → d, streszcza impulsy</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small muted">W pracy nazwy są z punktu widzenia neuronów: E koduje n neuronów do d wymiarów, D rozkodowuje z powrotem. Repozytorium nazywa je z punktu widzenia wektora v, czyli odwrotnie.</p>
+    </div>
+
+    <div class="math-block">
+      <h3>3. Czym autorzy trenowali, a co jest w repozytorium</h3>
+      <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
+        <li><b>Długi kontekst.</b> Modele z pracy trenowano z obciętą propagacją wsteczną w czasie (truncated BPTT), przenosząc stan synaps między fragmentami tekstu (dodatek B.2). Kod w repozytorium zna tylko stałe okno, czyli macierz T × T z maską. Dodatek E przyznaje, że nieograniczony kontekst „works best following appropriate adaptation of the model for truncated backpropagation through time”.</li>
+        <li><b>Wersja wewnętrzna.</b> Część wyników, w tym zrównanie się z GPT-XL na wykresie skalowania, pochodzi z BDH-GPU′. Ta wersja dodaje bramkowanie w stylu xLSTM i łączy predykcje ze wszystkich warstw. Jej kodu nie opublikowano.</li>
+        <li><b>Rozmiar.</b> W eksperymentach skalowania praca używa d = 256, 8 warstw i n od 32 768 wzwyż, z dropoutem 0,1. Domyślny config w repozytorium ma 6 warstw.</li>
+      </ul>
+    </div>
+
+    <div class="callout">
+      <b>Co z tego wynika dla naszych wyników</b>
+      <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
+        <li>Brak ALiBi i brak treningu z BPTT tłumaczą, dlaczego BDH w naszym teście tracił jakość na tekście dłuższym niż 256 bajtów. To słabość publicznego kodu, a nie architektury opisanej w pracy.</li>
+        <li>Wpływ pierwszej różnicy, czyli tego, gdzie stoi rezyduum, sprawdza nasz osobny eksperyment: BDH z równania (8) obok <code>bdh.py</code>, po dwa ziarna losowe. Wynik dopiszę tutaj po treningu.</li>
       </ul>
     </div>
   </section>
