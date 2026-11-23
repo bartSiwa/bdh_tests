@@ -58,6 +58,17 @@ section.chapter { display: flex; flex-direction: column; gap: 2rem; }
 .idea h3 { font-size: var(--step-0); font-family: var(--font-body); font-weight: 600; }
 .idea .glyph { height: 64px; }
 
+/* glossary + rounds */
+.gloss { margin: 0; display: flex; flex-direction: column; }
+.gl { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.3rem 1.25rem; padding-block: 0.75rem; border-top: 1px solid var(--line); }
+.gl dt { font-weight: 600; display: flex; flex-direction: column; gap: 0.15rem; }
+.gl dd { margin: 0; max-width: 64ch; }
+.sym { font-family: var(--font-mono); font-size: var(--step-1); font-weight: 500; }
+.sym.x { color: var(--belief); }
+.sym.y { color: var(--spike); }
+@media (max-width: 640px) { .gl { grid-template-columns: 1fr; } }
+ol.rounds { margin: 0; padding-left: 1.4em; max-width: 68ch; display: flex; flex-direction: column; gap: 0.55rem; }
+
 /* step by step */
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .stepx { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 15rem; gap: 0.5rem 1.25rem; padding-block: 1.1rem; border-top: 1px solid var(--line); align-items: start; }
@@ -155,7 +166,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     <span class="eyebrow">Baby Dragon Hatchling · Kosowski i in., 2025 · arXiv:2509.26507</span>
     <h1>Jak działa BDH</h1>
     <p class="lead">BDH to model językowy zbudowany jak sieć neuronów. Wiedzę z treningu trzyma w stałych połączeniach, a to, co właśnie przeczytał, zapisuje w <span class="y">synapsach</span>, które wzmacniają się, gdy dwa neurony zapalą się jeden po drugim.</p>
-    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Założenia</a><a href="#krok-po-kroku">2. Krok po kroku</a><a href="#zabawka">3. Synapsy w akcji</a><a href="#porownanie">4. Porównanie z RNN i Transformerem</a><a href="#matematyka">5. Matematyka i ReLU</a></nav>
+    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Założenia</a><a href="#definicje">2. Od definicji do BDH</a><a href="#krok-po-kroku">3. Krok po kroku</a><a href="#zabawka">4. Synapsy w akcji</a><a href="#porownanie">5. Porównanie z RNN i Transformerem</a><a href="#matematyka">6. Matematyka i ReLU</a></nav>
   </header>
 
   <!-- ===================== 1 ===================== -->
@@ -199,11 +210,135 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
 
   </section>
 
-  <!-- ===================== 2 ===================== -->
-  <section class="chapter" id="krok-po-kroku">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 2</span><h2>Jak działa BDH, krok po kroku</h2></div>
+  <!-- ===================== 2 (concept) ===================== -->
+  <section class="chapter" id="definicje">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 2</span><h2>Od definicji do BDH</h2></div>
     <div class="col">
-      <p>BDH, tak jak GPT, jest modelem językowym: dostaje tekst i ma odgadnąć, co będzie dalej. W kodzie Pathway tekst jest czytany bajt po bajcie, więc po „dolar to wal” model powinien przewidzieć „u”. Poniżej jest wszystko, co dzieje się między przeczytaniem jednego znaku a odgadnięciem następnego. Liczby pochodzą z modelu, który trenowaliśmy (d = 128, n = 4096 neuronów, 6 warstw).</p>
+      <p>Autorzy zaczynają od modelu, który przypomina mózg: grafu neuronów, w którym każdy neuron rozmawia tylko z sąsiadami. Dopiero potem pokazują, jak ten sam model zapisać w macierzach, żeby dało się go trenować na GPU. Ten rozdział idzie tą samą drogą: najpierw pojęcia, potem jak z nich wynika rozumowanie, a na końcu jak dochodzi się do wersji, którą uruchamia kod.</p>
+    </div>
+
+    <div class="math-block" id="slownik">
+      <h3>Słownik: pięć rodzajów liczb w modelu</h3>
+      <p class="small">Model to <b>n neuronów</b> (w pracy 32 768 i więcej). Każda wielkość poniżej jest <b>nieujemną ilością</b>, czymś jak częstotliwość wyładowań neuronu, a nie liczbą ze znakiem. Hamowanie nie jest ujemną aktywnością, tylko osobnym grafem, którego sygnał odejmuje się u odbiorcy.</p>
+      <dl class="gloss">
+        <div class="gl">
+          <dt><span class="sym x">X(i)</span> przekonanie</dt>
+          <dd>Na ile model teraz „uważa, że fakt i zachodzi”. Neuron i może oznaczać coś w rodzaju „mowa o walucie” albo „następny znak to samogłoska”. X(i) = 0 znaczy „nie myślę o tym”, duże X(i) znaczy „jestem tego pewien”. Przekonania narastają w kolejnych warstwach i przy danym znaku tylko kilka procent z nich jest niezerowych.</dd>
+        </div>
+        <div class="gl">
+          <dt><span class="sym">A(i)</span> poparcie z kontekstu</dt>
+          <dd>Ile dowodów na fakt i dostarczył wcześniejszy tekst. A powstaje przez odczyt synaps: przekonania, które są aktywne teraz, przekazują przez synapsy poparcie neuronom, z którymi wcześniej szły w parze. To jest odpowiednik uwagi (attention) w Transformerze.</dd>
+        </div>
+        <div class="gl">
+          <dt><span class="sym y">Y(i)</span> impuls, decyzja</dt>
+          <dd>„Wniosek przyjęty”: neuron i wystrzelił. Y jest bardzo rzadkie i krótkotrwałe, żyje tylko w obrębie jednego znaku. Neuron strzela, gdy dostał dość poparcia A i jednocześnie sam jest przekonaniem (X(i) &gt; 0).</dd>
+        </div>
+        <div class="gl">
+          <dt><span class="sym y">σ(i, j)</span> synapsa</dt>
+          <dd>Siła połączenia między parą neuronów, zapisana <b>w trakcie czytania</b>. σ to nie funkcja (w BDH nie ma sigmoidy), tylko macierz liczb n × n: po jednej liczbie na każdą parę neuronów. Rośnie regułą Hebba, gdy neuron i wystrzelił, a neuron j był w tym czasie przekonaniem. Zapamiętuje więc zdarzenie „w tym tekście po i przyszło j”. Każda warstwa ma własne σ. Na początku nowego tekstu σ = 0.</dd>
+        </div>
+        <div class="gl">
+          <dt><span class="sym">G<sub>x</sub>, G<sub>y</sub></span> grafy wiedzy</dt>
+          <dd>Stałe połączenia między neuronami, wyuczone w treningu i potem zamrożone. Każdy ma część pobudzającą i hamującą (G<sup>e</sup> − G<sup>i</sup>). G<sub>y</sub> decyduje, które przekonania wystrzelą przy danym poparciu z kontekstu. G<sub>x</sub> mówi, co wynika z impulsów: „jeśli wystrzelił i, to uwierz w k”. Trzeci graf G<sub>s</sub> określa, które pary neuronów w ogóle mogą mieć synapsę.</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="col">
+      <h3>Jak z tego powstaje rozumowanie</h3>
+      <p>Weźmy przykład z pracy: model czyta „The US Dollar has appreciated…”. Załóżmy, że jakiś neuron <span class="y">i</span> reaguje na „US”, neuron <span class="x">j</span> na „Dollar”, a neuron <span class="x">k</span> na pojęcie „waluta”.</p>
+    </div>
+    <div class="figure">
+      <div class="scroll-x">
+        <svg class="diagram" viewBox="0 0 760 170" width="760" height="170" role="img" aria-label="Neuron i (US) łączy się synapsą sigma z neuronem j (Dollar), zapisaną z kontekstu; neuron j łączy się z neuronem k (waluta) grafem G_x wyuczonym w treningu">
+          <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
+          <circle cx="90" cy="80" r="34" class="box box-y"></circle>
+          <text x="90" y="78" text-anchor="middle">i</text><text class="lbl" x="90" y="96" text-anchor="middle">„US”</text>
+          <circle cx="380" cy="80" r="34" class="box box-x"></circle>
+          <text x="380" y="78" text-anchor="middle">j</text><text class="lbl" x="380" y="96" text-anchor="middle">„Dollar”</text>
+          <circle cx="670" cy="80" r="34" class="box box-x"></circle>
+          <text x="670" y="78" text-anchor="middle">k</text><text class="lbl" x="670" y="96" text-anchor="middle">„waluta”</text>
+          <path class="wire wire-y" d="M126,80 H342" marker-end="url(#ah2)"></path>
+          <text x="234" y="68" text-anchor="middle">σ(i, j)</text>
+          <text class="lbl" x="234" y="140" text-anchor="middle">synapsa: zapisana z kontekstu</text>
+          <text class="lbl" x="234" y="156" text-anchor="middle">(szybka, zmienia się przy czytaniu)</text>
+          <path class="wire" d="M416,80 H632" marker-end="url(#ah2)"></path>
+          <text x="524" y="68" text-anchor="middle">G<tspan baseline-shift="sub" font-size="10">x</tspan>(j, k)</text>
+          <text class="lbl" x="524" y="140" text-anchor="middle">graf: wyuczona reguła</text>
+          <text class="lbl" x="524" y="156" text-anchor="middle">(wolna, ustalona w treningu)</text>
+        </svg>
+      </div>
+    </div>
+    <ol class="rounds">
+      <li><b>Zapis.</b> Przy „US Dollar” neuron <span class="y">i</span> wystrzelił, a zaraz potem <span class="x">j</span> stał się przekonaniem. Reguła Hebba wzmacnia synapsę σ(i, j). Odtąd w tym tekście obowiązuje skojarzenie „po US idzie Dollar”.</li>
+      <li><b>Odczyt.</b> Kilka zdań dalej znów pojawia się coś o USA i neuron i jest aktywny. Przez synapsę przekazuje poparcie A(j) = X(i)·σ(i, j). Model „przypomina sobie” dolara, choć bieżący tekst go nie wymienia.</li>
+      <li><b>Zapłon.</b> Jeśli j dostał dość poparcia i sam też jest przekonaniem, wystrzeliwuje (Y(j) &gt; 0). Graf G<sub>y</sub> waży tu, które poparcie się liczy, a bramka „tylko jeśli X(j) &gt; 0” sprawia, że strzelają wyłącznie neurony pasujące do bieżącej sytuacji.</li>
+      <li><b>Propagacja.</b> Impuls z j idzie stałym grafem G<sub>x</sub> do k: „dolar to waluta”, reguła wyuczona w treningu. Rośnie przekonanie X(k), choć słowo „waluta” w tekście nie padło.</li>
+    </ol>
+    <div class="col">
+      <p>Praca zapisuje te dwa kroki jako reguły: \(X(i), \sigma(i,j) \to A(j)\) (odczyt, wkład \(X(i)\sigma(i,j)\)) oraz \(Y(i), X(j) \to \sigma(i,j)\) (zapis, przyrost \(Y(i)X(j)\)). Autorzy nazywają to <b>modus ponens</b>: „wiem, że i; w tym kontekście i prowadzi do j; więc j”. Synapsy dostarczają implikacji z bieżącego tekstu, a grafy implikacji z wiedzy. Rozumowanie to łańcuchy takich kroków, przechodzące na zmianę przez σ, G<sub>y</sub> i G<sub>x</sub>. W pracy widać synapsy, które zachowują się dokładnie tak: rosną przy nazwach walut po angielsku, francusku, hiszpańsku i portugalsku, a potem utrzymują wartość, choć same neurony już ucichły.</p>
+    </div>
+
+    <div class="ideas">
+      <div class="idea">
+        <h3>Trzy skale czasu</h3>
+        <p><b>Wolna:</b> grafy G<sub>x</sub>, G<sub>y</sub>, G<sub>s</sub> zmieniają się tylko w treningu. <b class="y">Szybka:</b> synapsy σ zmieniają się z każdym przeczytanym znakiem. <b class="x">Najszybsza:</b> impulsy X, A, Y przebiegają przez sieć w obrębie jednego znaku i potem znikają.</p>
+      </div>
+      <div class="idea">
+        <h3>Dwa rodzaje wnioskowania</h3>
+        <p><b>Ze stanu</b> (graf G<sub>y</sub> i synapsy σ): „przy tym, co już przeczytałem, które z moich przekonań wystrzelą?”. To jest uwaga. <b>Z parametrów</b> (graf G<sub>x</sub>): „co wynika z tego, co wystrzeliło, według reguł z treningu?”. To jest odpowiednik warstwy MLP w Transformerze.</p>
+      </div>
+      <div class="idea">
+        <h3>Poziomo i pionowo</h3>
+        <p>W poziomie, od znaku do znaku, informację niesie σ, zmieniane tylko przez dodawanie. To jest pamięć. W pionie, w obrębie jednego znaku, te cztery rundy powtarzają się L razy z tymi samymi grafami. To jest rozumowanie: każda runda może dołożyć jeden krok wnioskowania.</p>
+      </div>
+    </div>
+
+    <div class="math-block">
+      <h3>Ten sam model jako równania (graf BDH)</h3>
+      <p class="small">Cztery rundy dla warstwy l i znaku t zapisane wektorowo (praca, Eq. 6). U to zanikanie albo obrót synaps z czasem, ⊙ mnożenie po współrzędnych.</p>
+      <div class="eqrow"><div>\[ \sigma_{t,l} = \big(\sigma_{t-1,l} + (y_{t,l-1}\, x_{t,l}^{\top}) \odot G_s\big)\, U \]</div><span class="tag">zapis Hebba</span></div>
+      <div class="eqrow"><div>\[ x_{t,l} = x_{t,l-1} + \big((G_x^{e} - G_x^{i})\, y_{t,l-1}\big)^+ \]</div><span class="tag">propagacja: G<sub>x</sub></span></div>
+      <div class="eqrow"><div>\[ y_{t,l} = \big((G_y^{e} - G_y^{i})\, \sigma_{t-1,l}\, x_{t,l}\big)^+ \odot x_{t,l} \]</div><span class="tag">odczyt σ, zapłon: G<sub>y</sub></span></div>
+      <p class="small muted">Iloczyn \(\sigma_{t-1,l}\,x_{t,l}\) to poparcie A z kontekstu (z dokładnością do transpozycji: \(A(j) = \sum_i X(i)\,\sigma(i,j)\)). Każde mnożenie dotyczy tylko par sąsiadujących neuronów, więc wszystko da się policzyć lokalnie, jak w sieci biologicznej. Autorzy pokazują też, że te reguły odpowiadają prostym „reakcjom chemicznym” między neuronami.</p>
+    </div>
+
+    <div class="col">
+      <h3>Jak z grafu robi się BDH-GPU</h3>
+      <p>Wersji grafowej nie da się wprost trenować na GPU. Przy n = 32 768 neuronach każdy graf i każda macierz synaps σ ma n² ≈ miliard liczb, w każdej warstwie. Autorzy stosują trzy zabiegi, które zachowują sens, a zmieniają rozmiar:</p>
+      <ol style="margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:0.45rem">
+        <li><b>Grafy w niskim rzędzie.</b> Zamiast trzymać n × n wag, każdy graf zapisują jako iloczyn dwóch wąskich macierzy: \(G_x^e - G_x^i \approx D_x E\), \(G_y^e - G_y^i \approx D_y E\), gdzie E ma rozmiar d × n, a D ma rozmiar n × d, przy d = 256. Sygnał z n neuronów przechodzi przez d „ukrytych synaps” i wraca do n neuronów. Kompresja dodaje szum, a ReLU po iloczynie go odcina.</li>
+        <li><b>Synapsy nigdy nie są zapisane w całości.</b> Zamiast σ (n × n) model trzyma tylko \(\rho = E\sigma\) (n × d), czyli synapsy widziane przez kompresję E. Odczyt i zapis ρ to dokładnie uwaga liniowa z kluczem i zapytaniem równym x. Dlatego BDH-GPU wygląda jak Transformer z uwagą liniową.</li>
+        <li><b>LayerNorm.</b> Wektory d-wymiarowe są normalizowane, bo bez tego model się nie trenuje.</li>
+      </ol>
+      <p>Maska G<sub>s</sub> staje się w BDH-GPU samymi jedynkami: synapsę może mieć każda para neuronów. Liczba parametrów spada z rzędu n² do 3·n·d.</p>
+    </div>
+    <div class="tbl">
+      <table class="diff">
+        <thead><tr><th>Pojęcie z grafu</th><th>BDH (graf)</th><th>BDH-GPU (kod)</th><th>Rozmiar w GPU</th></tr></thead>
+        <tbody>
+          <tr><th>przekonania</th><td>X</td><td><code>x</code>, po ReLU</td><td>n, rzadkie</td></tr>
+          <tr><th>poparcie z kontekstu</th><td>A = σx</td><td><code>a</code> = ρᵀx (uwaga liniowa)</td><td>d</td></tr>
+          <tr><th>impulsy</th><td>Y</td><td><code>y</code>, po ReLU i bramce ⊙x</td><td>n, bardzo rzadkie</td></tr>
+          <tr><th>synapsy</th><td>σ, n × n</td><td>ρ = Eσ, czyli stan uwagi</td><td>n × d na warstwę</td></tr>
+          <tr><th>reguły z wiedzy</th><td>G<sub>x</sub><sup>e</sup> − G<sub>x</sub><sup>i</sup></td><td>D<sub>x</sub>E, potem ReLU</td><td>2·n·d</td></tr>
+          <tr><th>reguły dla kontekstu</th><td>G<sub>y</sub><sup>e</sup> − G<sub>y</sub><sup>i</sup></td><td>D<sub>y</sub>E, potem ReLU</td><td>n·d (E wspólne)</td></tr>
+          <tr><th>dozwolone synapsy</th><td>G<sub>s</sub></td><td>same jedynki</td><td>brak</td></tr>
+          <tr><th>zanikanie synaps</th><td>U</td><td>RoPE (w kodzie bez tłumienia)</td><td>brak parametrów</td></tr>
+          <tr><th>komunikat między neuronami</th><td>brak, sygnał idzie po krawędziach</td><td><code>v</code> = LN(Ey)</td><td>d</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="col">
+      <p class="small muted">Wektor v to nowy element, którego nie ma w wersji grafowej. Jest to wspólny „kanał” o d liczbach, przez który wszystkie neurony przesyłają sobie sygnał zamiast po n² krawędziach. Autorzy opisują to jako oddziaływanie przez pole średnie (mean field): każdy neuron wysyła krótki komunikat, wszystkie komunikaty się sumują, a każdy neuron odczytuje tę samą sumę po swojemu. Następny rozdział przechodzi przez BDH-GPU krok po kroku, tak jak liczy go kod.</p>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="chapter" id="krok-po-kroku">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 3</span><h2>Jak działa BDH-GPU, krok po kroku</h2></div>
+    <div class="col">
+      <p>Ten rozdział opisuje wersję BDH-GPU, czyli to, co liczy kod. BDH, tak jak GPT, jest modelem językowym: dostaje tekst i ma odgadnąć, co będzie dalej. W kodzie Pathway tekst jest czytany bajt po bajcie, więc po „dolar to wal” model powinien przewidzieć „u”. Poniżej jest wszystko, co dzieje się między przeczytaniem jednego znaku a odgadnięciem następnego. Liczby pochodzą z modelu, który trenowaliśmy (d = 128, n = 4096 neuronów, 6 warstw).</p>
     </div>
 
     <ol class="steps">
@@ -219,7 +354,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
         <span class="sn">2</span>
         <div class="sb">
           <h3>Komunikat budzi neurony</h3>
-          <p>Macierz D<sub>x</sub> rozwija 128 liczb do 4096 neuronów, a ReLU zeruje wszystko, co wyszło ujemne. Zostaje rzadki wektor <span class="x">x ≥ 0</span>: zapalone są tylko neurony, które pasują do tego, co model teraz widzi. To są jego bieżące <span class="x">przekonania</span>.</p>
+          <p>Macierz D<sub>x</sub> rozwija 128 liczb do 4096 neuronów, a ReLU zeruje wszystko, co wyszło ujemne. Zostaje rzadki wektor <span class="x">x ≥ 0</span>: zapalone są tylko neurony, które pasują do tego, co model teraz widzi. To są jego bieżące <span class="x">przekonania</span> X z rozdziału 2.</p>
         </div>
         <span class="shape"><span class="chip n">x · 4096 neuronów, ok. 30% ≠ 0</span></span>
       </li>
@@ -267,7 +402,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
 
     <div class="col">
       <h3>Co się trenuje, a co nie</h3>
-      <p>Gradientem uczą się tylko <b>wolne</b> wagi: D<sub>x</sub>, D<sub>y</sub>, E (razem ok. 3·n·d = 1,6 mln liczb) oraz wejściowe i wyjściowe wektory bajtów. Synapsy ρ nie są parametrami: przy każdym nowym tekście startują od zera i wypełniają się podczas czytania. Trening przebiega równolegle po całym fragmencie tekstu, tak jak w Transformerze, bo zapis i odczyt synaps da się zapisać jako jedno mnożenie macierzy (rozdział 5).</p>
+      <p>Gradientem uczą się tylko <b>wolne</b> wagi: D<sub>x</sub>, D<sub>y</sub>, E (razem ok. 3·n·d = 1,6 mln liczb) oraz wejściowe i wyjściowe wektory bajtów. Synapsy ρ nie są parametrami: przy każdym nowym tekście startują od zera i wypełniają się podczas czytania. Trening przebiega równolegle po całym fragmencie tekstu, tak jak w Transformerze, bo zapis i odczyt synaps da się zapisać jako jedno mnożenie macierzy (rozdział 6).</p>
     </div>
 
     <div class="figure">
@@ -307,9 +442,9 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     </div>
   </section>
 
-  <!-- ===================== 3 ===================== -->
+  <!-- ===================== 4 ===================== -->
   <section class="chapter" id="zabawka">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 3</span><h2>Synapsy w akcji</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 4</span><h2>Synapsy w akcji</h2></div>
     <div class="col">
       <p>Ta zabawka pokazuje tylko kroki 3 i 4: zapis i odczyt synaps. Każde słowo zapala na stałe 4 z 48 neuronów. Przy każdym słowie model dopisuje synapsy od neuronów poprzedniego słowa do neuronów bieżącego. Potem czyta synapsy wychodzące z neuronów bieżącego słowa i sprawdza, które słowo dostaje najwięcej poparcia jako następne. Nie ma tu żadnego treningu: cała „wiedza” o tym tekście siedzi w macierzy σ.</p>
       <p class="small muted">Kliknij dowolne słowo w tekście, żeby przeskoczyć do chwili, w której model właśnie je przeczytał.</p>
@@ -365,14 +500,14 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
         <li><b>Zapisy są rzadkie.</b> Słowo zmienia tylko kilka wierszy i kolumn macierzy. Przy 5% aktywnych neuronów pojedynczy krok dotyka ok. 0,25% synaps.</li>
         <li><b>Bez zanikania stare skojarzenia nie słabną.</b> Przesuń U w przykładzie „Ostatnie słowo wygrywa”: przy U = 1 wygrywa częstsze słowo, przy U ≈ 0,6 nowsze. Publiczny kod BDH nie ma zanikania i w naszym teście tracił jakość na tekście dłuższym niż w treningu.</li>
       </ul>
-      <p class="note small">Prawdziwe BDH różni się od zabawki trzema rzeczami. Neurony słowa nie są losowe, tylko wyuczone. Warstw jest kilka, a neurony x w wyższych warstwach niosą informację z całego dotychczasowego kontekstu, więc skojarzenia nie ograniczają się do poprzedniego słowa (zobacz przykład „Granica jednego kroku”). Synapsy nie są trzymane jako macierz n × n, tylko w skompresowanej postaci n × d (rozdział 5).</p>
+      <p class="note small">Prawdziwe BDH różni się od zabawki trzema rzeczami. Neurony słowa nie są losowe, tylko wyuczone. Warstw jest kilka, a neurony x w wyższych warstwach niosą informację z całego dotychczasowego kontekstu, więc skojarzenia nie ograniczają się do poprzedniego słowa (zobacz przykład „Granica jednego kroku”). Synapsy nie są trzymane jako macierz n × n, tylko w skompresowanej postaci n × d (rozdział 6).</p>
     </div>
   </section>
 
 
-  <!-- ===================== 4 ===================== -->
+  <!-- ===================== 5 ===================== -->
   <section class="chapter" id="porownanie">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 4</span><h2>Porównanie z RNN, Transformerem i resztą</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 5</span><h2>Porównanie z RNN, Transformerem i resztą</h2></div>
     <div class="col">
       <p>Każdy model językowy musi gdzieś trzymać to, co przeczytał. Różnią się tym, <b>jak duży</b> jest ten stan, <b>czy rośnie</b> z długością tekstu i <b>czy da się go odczytać</b>. To najprostszy sposób, żeby zobaczyć, czym BDH jest naprawdę.</p>
     </div>
@@ -436,9 +571,9 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     </div>
   </section>
 
-  <!-- ===================== 5 ===================== -->
+  <!-- ===================== 6 ===================== -->
   <section class="chapter" id="matematyka">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 5</span><h2>Matematyka i ReLU</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 6</span><h2>Matematyka i ReLU</h2></div>
     <div class="col">
       <p>Poniżej wersja BDH-GPU dokładnie taka, jak w pliku <code>bdh.py</code> z repozytorium Pathway. Dla czytelności pomijam głowy (w kodzie neurony dzielą się na h = 4 bloki ze wspólnymi wartościami) i dropout.</p>
     </div>
