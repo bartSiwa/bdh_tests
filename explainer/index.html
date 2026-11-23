@@ -58,6 +58,23 @@ section.chapter { display: flex; flex-direction: column; gap: 2rem; }
 .idea h3 { font-size: var(--step-0); font-family: var(--font-body); font-weight: 600; }
 .idea .glyph { height: 64px; }
 
+/* step by step */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.stepx { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 15rem; gap: 0.5rem 1.25rem; padding-block: 1.1rem; border-top: 1px solid var(--line); align-items: start; }
+.stepx:last-child { border-bottom: 1px solid var(--line); }
+.sn { font-family: var(--font-display); font-weight: 700; font-size: var(--step-1); color: var(--muted); line-height: 1.2; }
+.sb { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; max-width: 64ch; }
+.sb h3 { font-size: var(--step-0); font-family: var(--font-body); font-weight: 600; }
+.shape { padding-top: 0.15rem; }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: var(--step--1); padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.n { border-color: var(--belief); color: var(--belief); background: var(--belief-soft); }
+.chip.y { border-color: var(--spike); color: var(--spike); background: var(--spike-soft); }
+@media (max-width: 720px) { .stepx { grid-template-columns: 2rem minmax(0, 1fr); } .shape { grid-column: 2; } }
+.cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.cmp-col { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; border-top: 2px solid var(--line); padding-top: 0.6rem; overflow-x: auto; }
+pre.code { margin: 0; font-family: var(--font-mono); font-size: var(--step--1); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.7rem; overflow-x: auto; }
+p.callout { margin: 0; }
+
 /* demo */
 .demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: flex; flex-direction: column; gap: 1.1rem; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; }
@@ -69,7 +86,8 @@ button { font: inherit; font-size: var(--step--1); font-weight: 500; color: var(
 button:hover { border-color: var(--fg); }
 button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .tokens { display: flex; flex-wrap: wrap; gap: 0.3rem; font-family: var(--font-mono); font-size: var(--step--1); }
-.tok { padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.tok { font: inherit; background: transparent; padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+.tok:hover { border-color: var(--belief); color: var(--fg); }
 .tok.read { color: var(--fg); }
 .tok.now { background: var(--belief); border-color: var(--belief); color: var(--bg); }
 .tok.next { border-style: dashed; border-color: var(--spike); color: var(--spike); }
@@ -134,12 +152,15 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     <span class="eyebrow">Baby Dragon Hatchling · Kosowski i in., 2025 · arXiv:2509.26507</span>
     <h1>Jak działa BDH</h1>
     <p class="lead">BDH to model językowy zbudowany jak sieć neuronów. Wiedzę z treningu trzyma w stałych połączeniach, a to, co właśnie przeczytał, zapisuje w <span class="y">synapsach</span>, które wzmacniają się, gdy dwa neurony zapalą się jeden po drugim.</p>
-    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Koncepcja</a><a href="#porownanie">2. Porównanie z RNN i Transformerem</a><a href="#matematyka">3. Matematyka</a></nav>
+    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Założenia</a><a href="#krok-po-kroku">2. Krok po kroku</a><a href="#zabawka">3. Synapsy w akcji</a><a href="#porownanie">4. Porównanie z RNN i Transformerem</a><a href="#matematyka">5. Matematyka i ReLU</a></nav>
   </header>
 
   <!-- ===================== 1 ===================== -->
   <section class="chapter" id="koncepcja">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 1</span><h2>Koncepcja</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 1</span><h2>Najważniejsze założenia</h2></div>
+    <div class="col">
+      <p>Model językowy dostaje tekst i przewiduje, co będzie dalej. GPT i inne Transformery robią to, porównując każde nowe słowo ze wszystkimi poprzednimi. BDH (Baby Dragon Hatchling, firma Pathway, 2025) próbuje zrobić to samo w sposób bliższy mózgowi: jako sieć neuronów, które komunikują się tylko z sąsiadami i uczą się w trakcie czytania. Autorzy pokazują, że taki model da się trenować na GPU jak Transformer i osiąga podobne wyniki. Całość opiera się na trzech założeniach.</p>
+    </div>
 
     <div class="ideas">
       <div class="idea">
@@ -173,9 +194,122 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       </div>
     </div>
 
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="chapter" id="krok-po-kroku">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 2</span><h2>Jak działa BDH, krok po kroku</h2></div>
     <div class="col">
-      <h3>Zobacz to na zabawkowym przykładzie</h3>
-      <p>Poniżej każde słowo zapala na stałe 4 z 48 neuronów. Przy każdym kroku model zapisuje synapsy od neuronów poprzedniego słowa do neuronów bieżącego. Potem czyta synapsy wychodzące z neuronów bieżącego słowa i sprawdza, które słowo dostaje najwięcej poparcia jako następne. Nie ma tu żadnego treningu: cała „wiedza” o tym tekście siedzi w macierzy σ.</p>
+      <p>BDH, tak jak GPT, jest modelem językowym: dostaje tekst i ma odgadnąć, co będzie dalej. W kodzie Pathway tekst jest czytany bajt po bajcie, więc po „dolar to wal” model powinien przewidzieć „u”. Poniżej jest wszystko, co dzieje się między przeczytaniem jednego znaku a odgadnięciem następnego. Liczby pochodzą z modelu, który trenowaliśmy (d = 128, n = 4096 neuronów, 6 warstw).</p>
+    </div>
+
+    <ol class="steps">
+      <li class="stepx">
+        <span class="sn">1</span>
+        <div class="sb">
+          <h3>Znak zamienia się w krótki wektor</h3>
+          <p>Każdy z 256 możliwych bajtów ma swój wyuczony wektor <b>v</b> ze 128 liczbami. To „komunikat”, który będzie krążył między warstwami. Jest gęsty i mały, tak jak w Transformerze.</p>
+        </div>
+        <span class="shape"><span class="chip d">v · 128 liczb</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">2</span>
+        <div class="sb">
+          <h3>Komunikat budzi neurony</h3>
+          <p>Macierz D<sub>x</sub> rozwija 128 liczb do 4096 neuronów, a ReLU zeruje wszystko, co wyszło ujemne. Zostaje rzadki wektor <span class="x">x ≥ 0</span>: zapalone są tylko neurony, które pasują do tego, co model teraz widzi. To są jego bieżące <span class="x">przekonania</span>.</p>
+        </div>
+        <span class="shape"><span class="chip n">x · 4096 neuronów, ok. 30% ≠ 0</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">3</span>
+        <div class="sb">
+          <h3>Neurony pytają pamięć</h3>
+          <p>Każda warstwa ma swoją macierz synaps <span class="y">ρ</span>. Aktywne neurony czytają z niej wiersze zapisane wcześniej w tym samym tekście: „co pojawiało się, gdy byłem aktywny?”. Wynik <b>a = ρᵀx</b> to poparcie z kontekstu. Ten krok pełni rolę uwagi (attention), ale bez softmaxu i bez przeglądania wszystkich poprzednich tokenów.</p>
+        </div>
+        <span class="shape"><span class="chip d">a · 128 liczb</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">4</span>
+        <div class="sb">
+          <h3>Zapis do pamięci (Hebb)</h3>
+          <p>Zaraz potem model dopisuje do synaps bieżącą parę: <b>ρ ← ρ + x vᵀ</b>. Zmieniają się tylko wiersze zapalonych neuronów. Nie ma tu gradientu ani treningu: zapis jest częścią zwykłego czytania. Przy następnym znaku te same neurony znajdą tu ślad.</p>
+        </div>
+        <span class="shape"><span class="chip y">ρ · 4096 × 128 na warstwę</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">5</span>
+        <div class="sb">
+          <h3>Zapłon: kontekst plus przekonanie</h3>
+          <p>Poparcie a przechodzi przez D<sub>y</sub> i ReLU z powrotem do neuronów, a potem jest mnożone przez x. Impuls <span class="y">y</span> wysyła więc tylko neuron, który dostał poparcie z kontekstu i jednocześnie sam jest aktywny. W praktyce zostaje kilka procent neuronów.</p>
+        </div>
+        <span class="shape"><span class="chip n">y · 4096 neuronów, ok. 8% ≠ 0</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">6</span>
+        <div class="sb">
+          <h3>Impulsy wracają do komunikatu</h3>
+          <p>Macierz E streszcza impulsy z powrotem do 128 liczb i dodaje je do v (połączenie rezydualne z LayerNormem). Nowe v idzie do następnej warstwy. Kroki 2–6 powtarzają się 6 razy z <b>tymi samymi</b> macierzami D<sub>x</sub>, D<sub>y</sub>, E, ale każda warstwa ma własne synapsy ρ.</p>
+        </div>
+        <span class="shape"><span class="chip d">v · 128 liczb</span></span>
+      </li>
+      <li class="stepx">
+        <span class="sn">7</span>
+        <div class="sb">
+          <h3>Odpowiedź</h3>
+          <p>Po ostatniej warstwie v zamienia się w 256 wyników, po jednym na każdy możliwy bajt. Softmax robi z nich prawdopodobieństwa, a model wybiera następny znak. Ten znak jest wejściem w następnym kroku, a synapsy ρ zostają: na tym polega pamięć kontekstu.</p>
+        </div>
+        <span class="shape"><span class="chip d">256 wyników</span></span>
+      </li>
+    </ol>
+
+    <div class="col">
+      <h3>Co się trenuje, a co nie</h3>
+      <p>Gradientem uczą się tylko <b>wolne</b> wagi: D<sub>x</sub>, D<sub>y</sub>, E (razem ok. 3·n·d = 1,6 mln liczb) oraz wejściowe i wyjściowe wektory bajtów. Synapsy ρ nie są parametrami: przy każdym nowym tekście startują od zera i wypełniają się podczas czytania. Trening przebiega równolegle po całym fragmencie tekstu, tak jak w Transformerze, bo zapis i odczyt synaps da się zapisać jako jedno mnożenie macierzy (rozdział 5).</p>
+    </div>
+
+    <div class="figure">
+      <h3>Ta sama warstwa na jednym schemacie</h3>
+      <p class="muted small" style="max-width:68ch">Kolory: <span class="x">morski</span> to przekonania x, <span class="y">bursztynowy</span> to impulsy y i synapsy ρ. Numery rund odpowiadają kolejności w pracy: ① odczyt, ② zapis, ③ zapłon, ④ propagacja.</p>
+      <div class="scroll-x">
+        <svg class="diagram" viewBox="0 0 1048 250" width="1048" height="250" role="img" aria-label="Schemat warstwy BDH: wektor v przechodzi przez D_x i ReLU do neuronów x, x czyta synapsy rho dając a, a przez D_y i ReLU bramkowane przez x daje y, y przez E wraca do v; x i v zapisują się do rho">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
+          <rect class="box" x="10" y="95" width="130" height="56" rx="8"></rect>
+          <text x="75" y="120" text-anchor="middle">v</text><text class="lbl" x="75" y="138" text-anchor="middle">wejście, d = 128</text>
+          <path class="wire" d="M140,123 H200" marker-end="url(#ah)"></path>
+          <text class="lbl" x="170" y="114" text-anchor="middle">·Dₓ, ReLU</text>
+          <rect class="box box-x" x="202" y="95" width="170" height="56" rx="8"></rect>
+          <text x="287" y="120" text-anchor="middle">x</text><text class="lbl" x="287" y="138" text-anchor="middle">n neuronów, po ReLU</text>
+          <path class="wire" d="M372,123 H432" marker-end="url(#ah)"></path>
+          <text class="lbl" x="402" y="114" text-anchor="middle">① odczyt</text>
+          <rect class="box" x="434" y="95" width="120" height="56" rx="8"></rect>
+          <text x="494" y="120" text-anchor="middle">a = ρᵀx</text><text class="lbl" x="494" y="138" text-anchor="middle">poparcie, d</text>
+          <path class="wire" d="M554,123 H614" marker-end="url(#ah)"></path>
+          <text class="lbl" x="584" y="114" text-anchor="middle">·D_y, ReLU</text>
+          <rect class="box box-y" x="616" y="95" width="170" height="56" rx="8"></rect>
+          <text x="701" y="120" text-anchor="middle">y = (…)⁺ ⊙ x</text><text class="lbl" x="701" y="138" text-anchor="middle">③ impulsy, n neuronów</text>
+          <path class="wire" d="M786,123 H846" marker-end="url(#ah)"></path>
+          <text class="lbl" x="816" y="114" text-anchor="middle">④ ·E</text>
+          <rect class="box" x="848" y="95" width="190" height="56" rx="8"></rect>
+          <text x="943" y="120" text-anchor="middle">v ← LN(v + LN(yE))</text><text class="lbl" x="943" y="138" text-anchor="middle">do następnej warstwy</text>
+          <path class="wire wire-x" d="M287,151 V200 H610" marker-end="url(#ah)"></path>
+          <path class="wire" d="M75,151 V215 H610" marker-end="url(#ah)"></path>
+          <rect class="box box-y" x="612" y="185" width="200" height="44" rx="8"></rect>
+          <text x="712" y="205" text-anchor="middle">ρ ← ρ + x vᵀ</text><text class="lbl" x="712" y="221" text-anchor="middle">② zapis Hebba (synapsy)</text>
+          <path class="wire wire-y" d="M712,185 V170 H494 V151" marker-end="url(#ah)"></path>
+          <text class="lbl" x="603" y="164" text-anchor="middle">używane przy następnym znaku</text>
+          <path class="wire wire-x" d="M287,95 V60 H701 V95" marker-end="url(#ah)"></path>
+          <text class="lbl" x="494" y="52" text-anchor="middle">bramka ⊙x: zapala się tylko to, w co model już „wierzy”</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="chapter" id="zabawka">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 3</span><h2>Synapsy w akcji</h2></div>
+    <div class="col">
+      <p>Ta zabawka pokazuje tylko kroki 3 i 4: zapis i odczyt synaps. Każde słowo zapala na stałe 4 z 48 neuronów. Przy każdym słowie model dopisuje synapsy od neuronów poprzedniego słowa do neuronów bieżącego. Potem czyta synapsy wychodzące z neuronów bieżącego słowa i sprawdza, które słowo dostaje najwięcej poparcia jako następne. Nie ma tu żadnego treningu: cała „wiedza” o tym tekście siedzi w macierzy σ.</p>
+      <p class="small muted">Kliknij dowolne słowo w tekście, żeby przeskoczyć do chwili, w której model właśnie je przeczytał.</p>
     </div>
 
     <div class="demo" id="demo">
@@ -228,49 +362,14 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
         <li><b>Zapisy są rzadkie.</b> Słowo zmienia tylko kilka wierszy i kolumn macierzy. Przy 5% aktywnych neuronów pojedynczy krok dotyka ok. 0,25% synaps.</li>
         <li><b>Bez zanikania stare skojarzenia nie słabną.</b> Przesuń U w przykładzie „Ostatnie słowo wygrywa”: przy U = 1 wygrywa częstsze słowo, przy U ≈ 0,6 nowsze. Publiczny kod BDH nie ma zanikania i w naszym teście tracił jakość na tekście dłuższym niż w treningu.</li>
       </ul>
-      <p class="note small">Prawdziwe BDH różni się od zabawki trzema rzeczami. Neurony słowa nie są losowe, tylko wyuczone. Warstw jest kilka, a w każdej neurony x zbierają przekonania z całego dotychczasowego kontekstu, więc skojarzenia nie ograniczają się do poprzedniego słowa (zobacz przykład „Granica jednego kroku”). Synapsy nie są trzymane jako macierz n × n, tylko w skompresowanej postaci n × d (rozdział 3).</p>
-    </div>
-
-    <div class="figure">
-      <h3>Jedna warstwa BDH, krok po kroku</h3>
-      <p class="col muted small">W każdej warstwie i dla każdego znaku zachodzą cztery rundy: odczyt synaps, zapis do synaps, zapłon neuronów i propagacja przez wyuczony graf. Te same wagi są używane w każdej warstwie, ale każda warstwa ma własne synapsy.</p>
-      <div class="scroll-x">
-        <svg class="diagram" viewBox="0 0 980 250" width="980" height="250" role="img" aria-label="Schemat warstwy BDH: wektor v przechodzi przez D_x i ReLU do neuronów x, x czyta synapsy rho dając a, a przez D_y i ReLU bramkowane przez x daje y, y przez E wraca do v; x i v zapisują się do rho">
-          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
-          <rect class="box" x="10" y="95" width="110" height="56" rx="8"></rect>
-          <text x="65" y="120" text-anchor="middle">v</text><text class="lbl" x="65" y="138" text-anchor="middle">wejście, d = 128</text>
-          <path class="wire" d="M120,123 H190" marker-end="url(#ah)"></path>
-          <text class="lbl" x="155" y="114" text-anchor="middle">·Dₓ, ReLU</text>
-          <rect class="box box-x" x="192" y="95" width="130" height="56" rx="8"></rect>
-          <text x="257" y="120" text-anchor="middle">x</text><text class="lbl" x="257" y="138" text-anchor="middle">przekonania, n neuronów</text>
-          <path class="wire" d="M322,123 H392" marker-end="url(#ah)"></path>
-          <text class="lbl" x="357" y="114" text-anchor="middle">① odczyt</text>
-          <rect class="box" x="394" y="95" width="110" height="56" rx="8"></rect>
-          <text x="449" y="120" text-anchor="middle">a = ρᵀx</text><text class="lbl" x="449" y="138" text-anchor="middle">poparcie, d</text>
-          <path class="wire" d="M504,123 H574" marker-end="url(#ah)"></path>
-          <text class="lbl" x="539" y="114" text-anchor="middle">·D_y, ReLU</text>
-          <rect class="box box-y" x="576" y="95" width="130" height="56" rx="8"></rect>
-          <text x="641" y="120" text-anchor="middle">y = (…)⁺ ⊙ x</text><text class="lbl" x="641" y="138" text-anchor="middle">③ impulsy, n</text>
-          <path class="wire" d="M706,123 H776" marker-end="url(#ah)"></path>
-          <text class="lbl" x="741" y="114" text-anchor="middle">④ ·E</text>
-          <rect class="box" x="778" y="95" width="190" height="56" rx="8"></rect>
-          <text x="873" y="120" text-anchor="middle">v ← LN(v + LN(yE))</text><text class="lbl" x="873" y="138" text-anchor="middle">wyjście do następnej warstwy</text>
-          <path class="wire wire-x" d="M257,151 V200 H600" marker-end="url(#ah)"></path>
-          <path class="wire" d="M65,151 V215 H600" marker-end="url(#ah)"></path>
-          <rect class="box box-y" x="602" y="185" width="200" height="44" rx="8"></rect>
-          <text x="702" y="205" text-anchor="middle">ρ ← ρ + x vᵀ</text><text class="lbl" x="702" y="221" text-anchor="middle">② zapis Hebba (synapsy)</text>
-          <path class="wire wire-y" d="M702,185 V170 H449 V151" marker-end="url(#ah)"></path>
-          <text class="lbl" x="575" y="164" text-anchor="middle">używane przy następnym znaku</text>
-          <path class="wire wire-x" d="M257,95 V60 H641 V95" marker-end="url(#ah)"></path>
-          <text class="lbl" x="449" y="52" text-anchor="middle">bramka ⊙x: zapali się tylko to, w co model już „wierzy”</text>
-        </svg>
-      </div>
+      <p class="note small">Prawdziwe BDH różni się od zabawki trzema rzeczami. Neurony słowa nie są losowe, tylko wyuczone. Warstw jest kilka, a neurony x w wyższych warstwach niosą informację z całego dotychczasowego kontekstu, więc skojarzenia nie ograniczają się do poprzedniego słowa (zobacz przykład „Granica jednego kroku”). Synapsy nie są trzymane jako macierz n × n, tylko w skompresowanej postaci n × d (rozdział 5).</p>
     </div>
   </section>
 
-  <!-- ===================== 2 ===================== -->
+
+  <!-- ===================== 4 ===================== -->
   <section class="chapter" id="porownanie">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 2</span><h2>Porównanie z RNN, Transformerem i resztą</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 4</span><h2>Porównanie z RNN, Transformerem i resztą</h2></div>
     <div class="col">
       <p>Każdy model językowy musi gdzieś trzymać to, co przeczytał. Różnią się tym, <b>jak duży</b> jest ten stan, <b>czy rośnie</b> z długością tekstu i <b>czy da się go odczytać</b>. To najprostszy sposób, żeby zobaczyć, czym BDH jest naprawdę.</p>
     </div>
@@ -329,13 +428,14 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <div class="callout">
         <b>Co wyszło w naszym porównaniu</b>
         <p class="small">Przy ~1,6 mln parametrów na Tiny Shakespeare BDH osiągnął przy tej samej liczbie tokenów stratę 1,56, a GPT-2 2,18. Przy tym samym czasie obliczeń GPT-2 doszedł do 1,61, czyli praktycznie remis. Krok treningu BDH był 4,5× wolniejszy, a generacja ok. 4,6× wolniejsza przy krótkim kontekście, bo gęsty sprzęt nie korzysta z rzadkości.</p>
+        <p class="small">Na obrazach (Fashion-MNIST, ok. 0,8 mln parametrów, 10 epok) BDH-Vision osiągnął 90,0% trafności, a ViT 86,7%. Trening BDH-Vision trwał jednak 6× dłużej.</p>
       </div>
     </div>
   </section>
 
-  <!-- ===================== 3 ===================== -->
+  <!-- ===================== 5 ===================== -->
   <section class="chapter" id="matematyka">
-    <div class="chapter-head"><span class="eyebrow">Rozdział 3</span><h2>Matematyka</h2></div>
+    <div class="chapter-head"><span class="eyebrow">Rozdział 5</span><h2>Matematyka i ReLU</h2></div>
     <div class="col">
       <p>Poniżej wersja BDH-GPU dokładnie taka, jak w pliku <code>bdh.py</code> z repozytorium Pathway. Dla czytelności pomijam głowy (w kodzie neurony dzielą się na h = 4 bloki ze wspólnymi wartościami) i dropout.</p>
     </div>
@@ -393,15 +493,61 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
       <p class="small muted">\(L'=8\) warstw GPT-2 o \(d=128\). Pięć mnożeń macierz-wektor w BDH to \(D_x\), \(D_y\), \(E\) oraz odczyt i zapis \(\rho\). GPT-2 dogania koszt BDH dopiero przy ok. 7000 tokenach kontekstu.</p>
     </div>
 
+    <div class="col" id="relu">
+      <h3>ReLU: po co jest i co przeniesiono w kodzie</h3>
+      <p>Poza LayerNormem ReLU, \((z)^+ = \max(0, z)\), jest jedyną nieliniowością BDH. W każdej warstwie występuje dwa razy: po \(D_x\) (daje x) i po \(D_y\) (daje y). Sprawdziłem w pracy i w kodzie, gdzie dokładnie stoi i co zmieniono.</p>
+    </div>
+
+    <div class="math-block">
+      <h3>1. ReLU zastępuje hamowanie i odszumia niski rząd</h3>
+      <p class="small">W wersji grafowej BDH neuron sumuje pobudzenie i hamowanie, a dopiero potem przepuszcza wynik przez próg. Oba grafy mają nieujemne wagi:</p>
+      <div class="eqrow"><div>\[ x_{t,l} = x_{t,l-1} + \big((G_x^{e} - G_x^{i})\, y_{t,l-1}\big)^+ \]</div><span class="tag">graf BDH, Eq. (6)</span></div>
+      <p class="small">BDH-GPU zastępuje różnicę grafów iloczynem niskiego rzędu, a ReLU zostaje <b>po</b> iloczynie:</p>
+      <div class="eqrow"><div>\[ G_x^{e} - G_x^{i} = D_x E, \qquad f_{DE}(z) = (D E z)^+ \]</div><span class="tag">Eq. (9), (10)</span></div>
+      <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
+        <li><b>Nieujemność przechodzi z wag na aktywacje.</b> Wpisy \(D_x E\) mogą mieć dowolny znak: dodatnie działają jak pobudzenie, ujemne jak hamowanie. Dodatnie muszą być tylko aktywacje x i y, i pilnuje tego ReLU.</li>
+        <li><b>ReLU usuwa szum kompresji.</b> \(D_x E\) to graf n × n przeciśnięty przez d wymiarów, co dodaje szum rzędu \(\sqrt{\log n / d}\) do każdego wpisu (Eq. 11). Praca: „the ReLU-lowrank mechanism is able to suppress a part of the noise of the linear low-rank map” (§5.3). Neuron zapala się dopiero, gdy dostanie dość sygnału od swoich wejść. Bez ReLU taki niski rząd jest kiepskim przekształceniem wektorów.</li>
+        <li><b>Dodatnie klucze w uwadze.</b> x jest jednocześnie kluczem i zapytaniem uwagi liniowej, a „this vector has all non-negative elements” to według autorów „a crucial design assumption” (§4.1). Dzięki temu x jest rzadkie i każdy token zapisuje tylko kilka wierszy ρ.</li>
+      </ul>
+    </div>
+
+    <div class="math-block">
+      <h3>2. Co przeniesiono w kodzie</h3>
+      <p class="small">Równania z pracy i kod z repozytorium (oraz listing w dodatku E pracy) różnią się w jednym miejscu: tam, gdzie biegnie połączenie rezydualne.</p>
+      <div class="cmp">
+        <div class="cmp-col">
+          <span class="eyebrow">Praca, Eq. (8)</span>
+          <div>\[ x_{t,l} = x_{t,l-1} + \big(D_x\, \mathrm{LN}(E\, y_{t,l-1})\big)^+ \]</div>
+          <p class="small muted">Suma jest w przestrzeni neuronów (n). ReLU obejmuje tylko przyrost, a x przechodzi z warstwy do warstwy i rośnie.</p>
+        </div>
+        <div class="cmp-col">
+          <span class="eyebrow">Kod, bdh.py</span>
+          <div>\[ v_{l} = \mathrm{LN}\big(v_{l-1} + \mathrm{LN}(y_{l-1} E)\big), \quad x_{l} = (v_{l} D_x)^+ \]</div>
+          <pre class="code">x_sparse = F.relu(x @ self.encoder)
+...
+x = self.ln(x + y)</pre>
+          <p class="small muted">Suma jest w 128-wymiarowym v (d). ReLU obejmuje całą sumę, a x liczy się od nowa w każdej warstwie.</p>
+        </div>
+      </div>
+      <p class="small">Samo ReLU stoi w tym samym miejscu, zaraz po \(D_x\). Przesunięte zostały połączenie rezydualne i LayerNorm, przez co ReLU działa teraz na całym zgromadzonym sygnale, a nie na samym przyroście. Wartości zapisywane do ρ też się zmieniają: w pracy to \(\mathrm{LN}(E y)\), w kodzie pełne v razem z rezyduum.</p>
+      <p class="small">Co mówi praca:</p>
+      <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
+        <li>„The placement of layer norms and residual connections is modified with respect to Eq. (8); in general, this aspect offers some flexibility.” (dodatek E, przy kodzie)</li>
+        <li>„Models generally do not train following BDH-GPU without any LayerNorm, but we observed empirically that there is some flexibility as to where these LayerNorms are placed; they can also be moved to the neuron dimension n.” (§3.3)</li>
+        <li>Równoważność z wersją grafową zachodzi „up to placement of layer norms” (§3.4, Obs. 4).</li>
+      </ul>
+      <p class="callout small"><b>Wniosek.</b> To się potwierdza: kod różni się od równań pracy dokładnie w tym miejscu, a autorzy piszą, że bez LayerNormów model się nie trenuje. Tego praca nie mówi: że przeniesiono samo ReLU ani że wersja z Eq. (8) nie działa. Zmieniono położenie rezyduum i LayerNorm, a ReLU obejmuje teraz całą sumę zamiast przyrostu. Czy to było konieczne do treningu, można sprawdzić tylko eksperymentem.</p>
+    </div>
+
     <div class="col">
-      <h3>Czym praca różni się od publicznego kodu</h3>
+      <h3>Pozostałe różnice między pracą a kodem</h3>
       <ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.4rem">
-        <li>W pracy przekonania się kumulują między warstwami, \(x_{t,l} = x_{t,l-1} + (D_x v^\ast_{t,l-1})^+\). W <code>bdh.py</code> x liczy się od nowa w każdej warstwie.</li>
-        <li>W pracy zapis ma zanikanie, \(\rho_t = (\rho_{t-1} + v^\ast x^\top)\,U\) (RoPE + ALiBi). Kod ma tylko obrót RoPE, bez tłumienia.</li>
-        <li>Graf BDH (wersja „mózgowa”) dodaje grafy pobudzające i hamujące \(G_x, G_y\) oraz maskę \(G_s\) dozwolonych synaps. BDH-GPU zastępuje je niskorzędowymi iloczynami \(D_x E\), \(D_y E\) z ReLU, a \(G_s\) to same jedynki.</li>
+        <li>W pracy zapis ma zanikanie, \(\rho_t = (\rho_{t-1} + v^\ast x^\top)\,U\) (RoPE albo ALiBi). Kod ma tylko obrót RoPE, bez tłumienia.</li>
+        <li>Graf BDH (wersja „mózgowa”) ma też maskę \(G_s\) dozwolonych synaps. W BDH-GPU \(G_s\) to same jedynki: każda para neuronów może mieć synapsę.</li>
       </ul>
     </div>
   </section>
+
 
   <footer>
     <span>Źródła: A. Kosowski, P. Uznański, J. Chorowski, Z. Stamirowska, M. Bartoszkiewicz, <i>The Dragon Hatchling</i>, arXiv:2509.26507; kod github.com/pathwaycom/bdh; slajdy I. T. Podolaka (GMUM UJ, 2026).</span>
@@ -490,10 +636,21 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
   function renderTokens() {
     const box = el('tokens'); box.replaceChildren();
     tokens.forEach((w, k) => {
-      const s = document.createElement('span');
+      const s = document.createElement('button');
+      s.type = 'button';
       s.className = 'tok' + (k < t - 1 ? ' read' : '') + (k === t - 1 ? ' now' : '') + (k === t ? ' next' : '');
-      s.textContent = w; box.append(s);
+      s.textContent = w;
+      s.setAttribute('aria-label', `Przeskocz do słowa ${k + 1}: ${w}`);
+      if (k === t - 1) s.setAttribute('aria-current', 'step');
+      s.addEventListener('click', () => jumpTo(k + 1, k));
+      box.append(s);
     });
+  }
+  function jumpTo(target, focusIdx) {
+    stop(); reset();
+    while (t < target && step());
+    render();
+    if (focusIdx != null) { const b = el('tokens').children[focusIdx]; if (b) b.focus({preventScroll: true}); }
   }
   function renderNeurons(A) {
     const box = el('neurons'); box.replaceChildren();
