@@ -1,0 +1,37 @@
+run,variant,step,train_min,val_loss
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),0,0.0,5.5838
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),100,4.83,2.329
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),200,9.83,1.9467
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),300,15.45,1.8156
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),400,20.9,1.7228
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),500,26.28,1.654
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),600,31.81,1.6025
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),700,37.37,1.5817
+"Kod (bdh.py), ziarno 1",Kod (bdh.py),800,42.51,1.5655
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),0,0.0,5.5559
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),100,5.01,2.344
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),200,10.19,1.9591
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),300,15.63,1.8066
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),400,20.74,1.7325
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),500,26.24,1.6631
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),600,31.74,1.6171
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),700,36.88,1.5912
+"Kod (bdh.py), ziarno 2",Kod (bdh.py),800,42.05,1.5723
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",0,0.0,5.6461
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",100,5.35,2.504
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",200,10.4,2.0889
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",300,15.63,1.9401
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",400,20.96,1.8482
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",500,26.29,1.7836
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",600,31.62,1.7338
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",700,36.54,1.7028
+"Praca, Eq. (8), ziarno 1","Praca, Eq. (8)",800,41.83,1.6822
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",0,0.0,5.5657
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",100,5.09,2.5023
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",200,10.24,2.0798
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",300,15.61,1.9232
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",400,21.41,1.8255
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",500,26.8,1.7708
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",600,31.74,1.7212
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",700,36.74,1.6928
+"Praca, Eq. (8), ziarno 2","Praca, Eq. (8)",800,41.95,1.6786

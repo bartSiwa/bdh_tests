@@ -108,7 +108,33 @@
     <h2>Rzadkość neuronów BDH</h2>
     <div class="card"><h3>Odsetek neuronów aktywnych w iloczynie x·y, według warstwy</h3>
       <div class="chart" data-draw="sparsity" data-source="bdh_sparsity"></div>
-      <p class="muted">Praca podaje ok. 5% przy modelach 15–600× większych. Tutaj x jest aktywne w ok. 30% neuronów, y w ok. 35–40%, a ich iloczyn w ok. 8%.</p></div>
+      <p class="muted">Praca podaje ok. 5% przy modelach 15–600× większych. W modelu tekstowym x jest aktywne w ok. 30% neuronów, y w ok. 35–40%, a ich iloczyn w ok. 8%. W dwukierunkowym BDH-Vision iloczyn jest rzadszy, ok. 5–6%.</p></div>
+  </section>
+
+  <section id="eq8">
+    <h2>Kod a praca: gdzie stoi rezyduum (równanie 8)</h2>
+    <p>Kod <code>bdh.py</code> różni się od równania (8) z pracy położeniem połączenia rezydualnego i LayerNorm. W pracy przekonania x tylko się sumują w przestrzeni neuronów, a ReLU obejmuje sam przyrost. W kodzie rezyduum siedzi w 128-wymiarowym v, a x jest liczone od nowa w każdej warstwie. Parametry i trening są identyczne; każdy wariant trenowany z dwoma ziarnami.</p>
+    <div class="tiles">
+      <div class="card tile"><span class="muted">Kod (bdh.py), średnia z 2 ziaren</span><span class="big" data-draw="e-code" data-source="eq8_final" data-field="val_loss">—</span><span class="muted">strata walidacyjna</span></div>
+      <div class="card tile"><span class="muted">Praca, Eq. (8), średnia z 2 ziaren</span><span class="big" data-draw="e-paper" data-source="eq8_final" data-field="val_loss">—</span><span class="muted">strata walidacyjna</span></div>
+      <div class="card tile"><span class="muted">Różnica (praca − kod)</span><span class="big bad" data-draw="e-diff" data-source="eq8_final" data-field="val_loss">—</span><span class="muted">przy rozrzucie między ziarnami do <span data-draw="e-spread" data-source="eq8_final" data-field="val_loss">—</span></span></div>
+    </div>
+    <div class="card" id="eq8-curves"><h3>Strata walidacyjna w trakcie treningu</h3>
+      <div class="chart" data-draw="eq8-curves" data-source="eq8_curves"></div>
+      <p class="muted">Cztery przebiegi: dwa ziarna na wariant. Pominięto punkt startowy (krok 0).</p></div>
+    <div class="grid2">
+      <div class="card" id="eq8-xact"><h3>Aktywne neurony x według warstwy</h3>
+        <div class="chart" data-draw="eq8-xact" data-source="eq8_layers"></div>
+        <p class="muted">W wersji z pracy x nigdy nie maleje, więc z warstwy na warstwę aktywnych neuronów przybywa i model traci rzadkość.</p></div>
+      <div class="card" id="eq8-xnorm"><h3>Norma ‖x‖ według warstwy</h3>
+        <div class="chart" data-draw="eq8-xnorm" data-source="eq8_layers"></div>
+        <p class="muted">W kodzie skala x jest stała dzięki LayerNorm na v; w wersji z pracy rośnie z każdą warstwą.</p></div>
+    </div>
+    <div class="card" id="eq8-table"><h3>Wyniki przebiegów</h3>
+      <div class="tbl"><table data-source="eq8_final">
+        <thead><tr><th data-field="variant">Wariant</th><th data-field="seed">Ziarno</th><th data-field="train_min">Trening, min</th><th data-field="val_loss">Strata wal.</th><th data-field="bits_per_byte">Bity / bajt</th></tr></thead>
+        <tbody data-draw="eq8-table"></tbody></table></div>
+      <p class="muted">Wersja z pracy trenuje się, ale jest wyraźnie gorsza. Na kontekście 1024–2048 bajtów obie psują się tak samo (strata ok. 3,1), bo żadna nie ma tłumienia starych synaps. Hiperparametry dobrano pod <code>bdh.py</code>, więc wariant z pracy mógłby zyskać na własnym strojeniu.</p></div>
   </section>
 
   <details id="method">
@@ -127,7 +153,7 @@
 
 <script>
 (function () {
-  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2'];
+  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)'];
   const color = (s) => dash.colors[Math.max(0, ORDER.indexOf(s)) % dash.colors.length];
   window.bdhColor = color;
   const fmt = d3.format(',');
@@ -154,6 +180,7 @@
   // series: [{name, pts:[{x,y,row}]}]
   window.bdhLine = function (el, series, o) {
     el.replaceChildren();
+    const color = o.colorOf || window.bdhColor;
     const W = Math.max(280, el.clientWidth), H = o.height || 260;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.aria);
     const all = series.flatMap((s) => s.pts);
@@ -325,6 +352,41 @@
       const tr = tb.insertRow();
       [r.model, window.bdhNumPL(+r.params, 0), r.epochs, window.bdhNumPL(+r.train_min, 1), window.bdhNumPL(+r.img_per_s, 0), window.bdhNumPL(+r.test_acc, 2)]
         .forEach((v, i) => { const c = tr.insertCell(); c.textContent = v; if (i === 5 && +r.test_acc === best) c.className = 'good'; });
+    });
+  });
+
+  const eqMean = (d, v) => d3.mean(d.data.filter((r) => r.variant === v), (r) => +r.val_loss);
+  const eqOne = (fn) => (el) => {
+    const d = dash.data('eq8_final');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+    const v = fn(d);
+    el.textContent = v == null || isNaN(v) ? '—' : window.bdhNumPL(v, 3);
+  };
+  dash.draw('e-code', eqOne((d) => eqMean(d, 'Kod (bdh.py)')));
+  dash.draw('e-paper', eqOne((d) => eqMean(d, 'Praca, Eq. (8)')));
+  dash.draw('e-diff', eqOne((d) => eqMean(d, 'Praca, Eq. (8)') - eqMean(d, 'Kod (bdh.py)')));
+  dash.draw('e-spread', eqOne((d) => d3.max(d3.groups(d.data, (r) => r.variant), ([, rs]) => d3.max(rs, (r) => +r.val_loss) - d3.min(rs, (r) => +r.val_loss))));
+  dash.draw('eq8-curves', (el) => {
+    const d = dash.data('eq8_curves'); if (!window.bdhStatus(el, d)) return;
+    const vOf = {}; d.data.forEach((r) => { vOf[r.run] = r.variant; });
+    const series = d3.groups(d.data.filter((r) => +r.step > 0), (r) => r.run).map(([name, rs]) => ({name, pts: rs.map((r) => ({x: +r.step, y: +r.val_loss})).sort((a, b) => a.x - b.x)}));
+    window.bdhLine(el, series, {aria: 'Strata walidacyjna w trakcie treningu dla bdh.py i wersji z równania 8, po dwa ziarna', xname: 'Krok', yname: 'Strata', colorOf: (n) => window.bdhColor(vOf[n])});
+  });
+  const eqBars = (name, field, o) => dash.draw(name, (el) => {
+    const d = dash.data('eq8_layers'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.map((r) => ({cat: r.layer, grp: r.variant, v: +r[field]}));
+    window.bdhBars(el, rows, [...new Set(rows.map((r) => r.cat))], ['Kod (bdh.py)', 'Praca, Eq. (8)'], {catfmt: (c) => 'warstwa ' + c, catname: 'Warstwa', ...o});
+  });
+  eqBars('eq8-xact', 'x_active_pct', {aria: 'Odsetek aktywnych neuronów x w każdej warstwie dla bdh.py i wersji z równania 8', yfmt: (v) => v + '%', vfmt: (v) => window.bdhNumPL(v, 0) + '%', vname: 'Aktywne x'});
+  eqBars('eq8-xnorm', 'x_norm', {aria: 'Średnia norma wektora x w każdej warstwie dla bdh.py i wersji z równania 8', yfmt: (v) => window.bdhNumPL(v, 0), vfmt: (v) => window.bdhNumPL(v, 0), vname: 'Norma x'});
+  dash.draw('eq8-table', (tb) => {
+    const d = dash.data('eq8_final'); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 5; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    const best = d3.min(d.data, (r) => +r.val_loss);
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      [r.variant, r.seed, window.bdhNumPL(+r.train_min, 1), window.bdhNumPL(+r.val_loss, 3), window.bdhNumPL(+r.bits_per_byte, 3)]
+        .forEach((v, i) => { const c = tr.insertCell(); c.textContent = v; if (i === 3 && +r.val_loss === best) c.className = 'good'; });
     });
   });
 

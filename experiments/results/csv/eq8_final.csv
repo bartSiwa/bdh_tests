@@ -1,0 +1,5 @@
+variant,seed,val_loss,bits_per_byte,train_min
+Kod (bdh.py),1,1.56,2.251,42.5
+Kod (bdh.py),2,1.564,2.256,42.1
+"Praca, Eq. (8)",1,1.6744,2.416,41.8
+"Praca, Eq. (8)",2,1.6705,2.41,41.9

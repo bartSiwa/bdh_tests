@@ -1,6 +1,7 @@
 """Export all experiment results (JSON) to flat CSV files for the report page."""
 import csv
 import json
+import math
 import os
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -86,3 +87,22 @@ for tag, label in VIS.items():
 write("vision_curves.csv", ["model", "epoch", "train_min", "test_acc", "train_loss"], vcurves)
 write("vision_final.csv", ["model", "params", "epochs", "train_min", "test_acc", "img_per_s"], vfinal)
 write("bdh_sparsity.csv", ["domain", "layer", "x_active_pct", "y_active_pct", "xy_active_pct"], sp)
+
+# Eq. (8) experiment: bdh.py (code) vs paper Eq. (8), two seeds each
+e = load(os.path.join(RES, "eq8_analysis.json"))
+if e:
+    VAR = {"kod (bdh.py)": "Kod (bdh.py)", "praca, Eq. (8)": "Praca, Eq. (8)"}
+    curves, final = [], []
+    for r in e["runs"]:
+        name = f"{VAR[r['variant']]}, ziarno {1 if r['seed'] == 1337 else 2}"
+        for c in r["curve"]:
+            curves.append([name, VAR[r["variant"]], c["step"], round(c["train_time_s"] / 60, 2), round(c["val"], 4)])
+        final.append([VAR[r["variant"]], 1 if r["seed"] == 1337 else 2, round(r["final_val"], 4),
+                      round(r["final_val"] / math.log(2), 3), round(r["train_time_s"] / 60, 1)])
+    write("eq8_curves.csv", ["run", "variant", "step", "train_min", "val_loss"], curves)
+    write("eq8_final.csv", ["variant", "seed", "val_loss", "bits_per_byte", "train_min"], final)
+    rows = []
+    for v, st in e["stats"].items():
+        for i, (xa, ya, xn) in enumerate(st, 1):
+            rows.append([VAR[v], i, round(xa * 100, 1), round(ya * 100, 1), round(xn, 2)])
+    write("eq8_layers.csv", ["variant", "layer", "x_active_pct", "y_active_pct", "x_norm"], rows)
