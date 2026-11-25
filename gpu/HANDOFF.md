@@ -2,6 +2,14 @@
 
 Stan na 2026-11-25. Pełny opis uruchamiania: `gpu/README.md`.
 
+## Zasady od użytkownika
+
+- **Nie pobierać na serwer żadnych zbiorów danych ani niczego innego.** Zbiory (MNIST, CIFAR itd.) już są na
+  serwerze w odpowiednim katalogu: znaleźć go (albo zapytać) i ustawić `BDH_VISION_ROOT`. Teksty przerobić
+  `gpu/prepare_text.py` z lokalnych kopii. Instalacja pakietów tylko po zgodzie użytkownika.
+- Dużych faz nie puszczać bez zgody; najpierw `check`, `smoke` i `python gpu/plan.py estimate`.
+- Wyniki pushować na gałąź `bdh-gpu` repozytorium `bartSiwa/bdh_tests`.
+
 ## Co już wiadomo (CPU, `experiments/`)
 
 - Tekst (tiny Shakespeare, ~1,6 mln parametrów, 800 kroków): BDH 1,560 nata/bajt, GPT-2 gorszy przy tej samej liczbie tokenów, ale GPT-2 trenowany tyle samo czasu co BDH prawie go dogania. BDH ok. 6× wolniejszy na krok.
@@ -11,7 +19,7 @@ Stan na 2026-11-25. Pełny opis uruchamiania: `gpu/README.md`.
 
 ## Co jest do zrobienia na GPU
 
-Fazy w `gpu/run_all.sh`: smoke → lm_hp → lm_main → lm_eqtime → grok → vis_hp → vis_main → vis_eqtime.
+Fazy w `gpu/run_all.sh`: tests → check → smoke → lm_hp → lm_main → lm_eqtime → grok → vis_hp → vis_main → vis_eqtime.
 Po każdej fazie: `python gpu/summarize.py`, commit `gpu/results/`, push na gałąź `bdh-gpu`.
 
 ## Co potem

@@ -16,7 +16,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import CKPT, DATA, Timer, autocast, device, env_info, lr_at, make_opt, n_params, save_json, seed_all  # noqa
+from common import CKPT, TEXT_ROOT, Timer, autocast, device, env_info, lr_at, make_opt, n_params, save_json, seed_all  # noqa
 from lm_models import make_lm  # noqa: E402
 
 p = argparse.ArgumentParser()
@@ -58,7 +58,9 @@ warmup = int(a.warmup * a.steps) if a.warmup < 1 else int(a.warmup)
 
 dev = device()
 seed_all(a.seed)
-d = os.path.join(DATA, "text", a.data)
+d = os.path.join(TEXT_ROOT, a.data)
+if not os.path.exists(os.path.join(d, "train.bin")):
+    sys.exit(f"{d}/train.bin missing: make it with gpu/prepare_text.py from the local copy of {a.data}")
 train = np.memmap(os.path.join(d, "train.bin"), dtype=np.uint8, mode="r")
 val = np.memmap(os.path.join(d, "val.bin"), dtype=np.uint8, mode="r")
 test = np.memmap(os.path.join(d, "test.bin"), dtype=np.uint8, mode="r")

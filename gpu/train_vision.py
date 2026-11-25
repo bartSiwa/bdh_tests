@@ -1,6 +1,9 @@
 """Image classification on GPU: BDH-Vision vs ViT on several datasets.
 
-datasets: mnist, fashion, cifar10, cifar100, svhn   (torchvision, downloaded to DATA/vision)
+datasets: mnist, fashion, cifar10, cifar100, svhn, read from an existing directory in torchvision layout
+(--root or env BDH_VISION_ROOT); nothing is downloaded:
+  ROOT/MNIST/raw/*, ROOT/FashionMNIST/raw/*, ROOT/cifar-10-batches-py/, ROOT/cifar-100-python/,
+  ROOT/train_32x32.mat + ROOT/test_32x32.mat (SVHN)
 examples:
   python gpu/train_vision.py --model bdh --size s --data cifar10 --epochs 200 --tag bdh_s_cifar10_seed1
   python gpu/train_vision.py --model vit --size s --data cifar10 --epochs 200 --hp gpu/results/hp_best/vit_s_cifar10.json
@@ -19,7 +22,7 @@ import torch.nn.functional as F
 import torchvision
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import CKPT, DATA, Timer, autocast, device, env_info, lr_at, make_opt, n_params, save_json, seed_all  # noqa
+from common import CKPT, VISION_ROOT, Timer, autocast, device, env_info, lr_at, make_opt, n_params, save_json, seed_all  # noqa
 from vision_models import make_vision  # noqa: E402
 
 p = argparse.ArgumentParser()
@@ -44,6 +47,7 @@ p.add_argument("--compile", action="store_true")
 p.add_argument("--save", action="store_true")
 p.add_argument("--tag", default=None)
 p.add_argument("--out", default="vision")
+p.add_argument("--root", default=VISION_ROOT, help="existing dataset directory")
 a = p.parse_args()
 if a.hp:
     hp = json.load(open(a.hp))
@@ -55,16 +59,20 @@ dev = device()
 seed_all(a.seed)
 
 # ---------------- data: everything as uint8 tensors on the GPU ----------------
-root = os.path.join(DATA, "vision")
+root = a.root
 TV = {"mnist": torchvision.datasets.MNIST, "fashion": torchvision.datasets.FashionMNIST,
       "cifar10": torchvision.datasets.CIFAR10, "cifar100": torchvision.datasets.CIFAR100}
 
 
 def load(train):
-    if a.data == "svhn":
-        ds = torchvision.datasets.SVHN(root, split="train" if train else "test", download=True)
-        return torch.from_numpy(ds.data), torch.from_numpy(ds.labels).long()
-    ds = TV[a.data](root, train=train, download=True)
+    try:
+        if a.data == "svhn":
+            ds = torchvision.datasets.SVHN(root, split="train" if train else "test", download=False)
+            return torch.from_numpy(ds.data), torch.from_numpy(ds.labels).long()
+        ds = TV[a.data](root, train=train, download=False)
+    except (RuntimeError, FileNotFoundError) as e:
+        sys.exit(f"{a.data} not found under {root} ({e}). Point --root / BDH_VISION_ROOT at the existing "
+                 "dataset directory; this script never downloads.")
     x = torch.as_tensor(ds.data)
     x = x.unsqueeze(1) if x.dim() == 3 else x.permute(0, 3, 1, 2)  # N C H W
     return x, torch.as_tensor(ds.targets).long()

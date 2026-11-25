@@ -13,6 +13,12 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.environ.get("BDH_DATA", os.path.join(ROOT, "data"))
+# Nothing is ever downloaded. Images are read from the existing dataset directory (torchvision layout),
+# text from byte files made by prepare_text.py out of existing local copies.
+VISION_ROOT = os.environ.get("BDH_VISION_ROOT", os.path.join(DATA, "vision"))
+TEXT_ROOT = os.environ.get("BDH_TEXT_ROOT", os.path.join(DATA, "text"))
+os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 RESULTS = os.path.join(HERE, "results")
 CKPT = os.environ.get("BDH_CKPT", os.path.join(ROOT, "ckpt"))
 

@@ -10,7 +10,8 @@ Wszystko tutaj działa na CUDA (bf16), a w razie braku GPU również na CPU, ale
 | `lm_models.py` | BDH z repo (`bdh.py`, te same wagi i obliczenia), BDH według Eq. (8) z pracy, GPT-2. Rozmiary `xs`/`s`/`m`/`l` (1,6 / 12,7 / 25 / 57 mln parametrów, BDH i GPT-2 wyrównane) |
 | `vision_models.py` | BDH-Vision i ViT, rozmiary `xs`/`s`/`m` (0,8 / 2,7 / 21 mln, `m` = szerokość ViT-S) |
 | `tests/test_models.py` | sprawdza, że nowe implementacje dają **te same logity** co oryginały i że checkpointing nie zmienia gradientów |
-| `prepare_text.py` | pobiera enwik8, text8, WikiText-103, tiny Shakespeare (i opcjonalnie OpenWebText-10k) jako bajty |
+| `prepare_text.py` | przerabia **lokalne** kopie enwik8, text8, WikiText-103 i Shakespeare'a na pliki bajtowe; niczego nie pobiera |
+| `check_data.py` | sprawdza, czy wszystkie zbiory są na miejscu (bez pobierania) |
 | `train_lm.py` | trening modelu językowego na bajtach: krzywe, strata val/test w bitach na bajt, szybkość, pamięć, rzadkość, długi kontekst |
 | `train_vision.py` | MNIST, Fashion-MNIST, SVHN, CIFAR-10, CIFAR-100; augmentacja na GPU, label smoothing, opcjonalny mixup |
 | `grokking.py` | arytmetyka modularna (a+b, a/b, a²+ab+b² mod 97), kiedy model zapamiętuje, a kiedy uogólnia |
@@ -23,15 +24,22 @@ Wszystko tutaj działa na CUDA (bf16), a w razie braku GPU również na CPU, ale
 
 ## Jak uruchomić na serwerze GMUM
 
+**Na serwerze niczego nie pobieramy.** Zbiory danych już tam są; skrypty tylko je czytają
+(`download=False`, Hugging Face w trybie offline). Środowisko Pythona: użyć istniejącego (moduły / conda na
+serwerze); doinstalowanie czegokolwiek tylko po uzgodnieniu.
+
 ```bash
 git clone -b bdh-gpu https://github.com/bartSiwa/bdh_tests && cd bdh_tests
-conda create -n bdh python=3.11 -y && conda activate bdh
-pip install torch torchvision numpy datasets      # torch z CUDA zgodnym ze sterownikiem serwera
-python gpu/tests/test_models.py                   # równoważność z oryginałami
-bash gpu/run_all.sh data                          # pobranie danych (BDH_DATA=/ścieżka zmienia miejsce)
-bash gpu/run_all.sh smoke                         # ok. 15 krótkich zadań: czy nic się nie wywraca, ile pamięci
-python gpu/plan.py estimate                       # ile godzin GPU zajmą kolejne fazy
+export BDH_VISION_ROOT=/ścieżka/do/zbiorów/obrazów   # układ torchvision: MNIST/, FashionMNIST/, cifar-10-batches-py/, ...
+export BDH_TEXT_ROOT=$PWD/data/text                  # tu trafią pliki bajtowe (tylko nasze, poza katalogiem ze zbiorami)
+python gpu/prepare_text.py --enwik8 ŚCIEŻKA --text8 ŚCIEŻKA --wikitext103 ŚCIEŻKA --shakespeare ŚCIEŻKA
+python gpu/tests/test_models.py                      # równoważność z oryginałami
+bash gpu/run_all.sh check smoke                      # czy wszystkie zbiory są; krótkie przebiegi próbne
+python gpu/plan.py estimate                          # ile godzin GPU zajmą kolejne fazy
 ```
+
+Jeśli zbiory obrazów są w innym układzie niż torchvision (np. ImageFolder, .npz), trzeba dopisać ich wczytywanie
+w `train_vision.py` (funkcja `load`), a nie pobierać kopii.
 
 Potem fazy po kolei (bezpośrednio albo przez `sbatch gpu/slurm/job.sbatch FAZA ...`):
 
