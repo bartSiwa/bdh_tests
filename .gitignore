@@ -3,3 +3,7 @@ input.txt
 experiments/ckpt/
 __pycache__/
 *.log
+ckpt/
+gpu/logs/
+gpu/queues/
+gpu/results/test/
