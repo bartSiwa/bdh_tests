@@ -24,6 +24,15 @@ PRESETS = {
 
 
 class BDHVisionCk(BDHVision):
+    fp32_attention = True  # see lm_models.FP32_ATTENTION
+
+    def attention(self, xs, v):
+        dt = xs.device.type
+        if self.fp32_attention and torch.is_autocast_enabled(dt):
+            with torch.autocast(dt, enabled=False):
+                return super().attention(xs.float(), v.float())
+        return super().attention(xs, v)
+
     use_ckpt = False
     stats = None
 

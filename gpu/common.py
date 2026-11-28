@@ -15,7 +15,8 @@ ROOT = os.path.dirname(HERE)
 DATA = os.environ.get("BDH_DATA", os.path.join(ROOT, "data"))
 # Nothing is ever downloaded. Images are read from the existing dataset directory (torchvision layout),
 # text from byte files made by prepare_text.py out of existing local copies.
-VISION_ROOT = os.environ.get("BDH_VISION_ROOT", os.path.join(DATA, "vision"))
+_SHARED = "/shared/sets/datasets"  # GMUM
+VISION_ROOT = os.environ.get("BDH_VISION_ROOT", _SHARED if os.path.isdir(_SHARED) else os.path.join(DATA, "vision"))
 TEXT_ROOT = os.environ.get("BDH_TEXT_ROOT", os.path.join(DATA, "text"))
 os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -31,13 +32,45 @@ def device():
     return torch.device("cpu")
 
 
-def autocast(dev):
+PRECISION = os.environ.get("BDH_PRECISION", "auto")  # auto | fp32 (set by --precision in the train scripts)
+
+
+def amp_dtype(dev):
+    """Like the original train.py: bf16 where the GPU supports it, otherwise fp16 (+ GradScaler)."""
+    if PRECISION == "fp32":
+        return None
     if dev.type == "cuda":
-        dt = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        return torch.autocast("cuda", dtype=dt)
-    if dev.type == "cpu":
-        return torch.autocast("cpu", dtype=torch.bfloat16)
-    return contextlib.nullcontext()
+        return torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+    return torch.bfloat16
+
+
+def autocast(dev):
+    dt = amp_dtype(dev)
+    if dt is None:
+        return contextlib.nullcontext()
+    return torch.autocast(dev.type, dtype=dt)
+
+
+def make_scaler(dev):
+    """Loss scaling, needed only for fp16 (e.g. RTX 2080 Ti); a no-op otherwise. Same as the original train.py."""
+    return torch.amp.GradScaler(dev.type, enabled=amp_dtype(dev) == torch.float16)
+
+
+def set_precision(p):
+    global PRECISION
+    PRECISION = p
+
+
+def opt_step(model, opt, scaler, clip):
+    """unscale -> clip -> step -> update. Returns True if the step was skipped (inf/NaN gradients under fp16)."""
+    scaler.unscale_(opt)
+    if clip:
+        torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
+    before = scaler.get_scale() if scaler.is_enabled() else None
+    scaler.step(opt)
+    scaler.update()
+    opt.zero_grad(set_to_none=True)
+    return scaler.is_enabled() and scaler.get_scale() < before
 
 
 def seed_all(s):

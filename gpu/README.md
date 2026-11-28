@@ -1,65 +1,85 @@
-# BDH na GPU: większa skala, grokking, więcej zbiorów, Eq. (8) z doborem hiperparametrów
+# BDH na GPU (GMUM, partycja `student`)
 
-Ten katalog to kontynuacja eksperymentów z `experiments/` (CPU, modele 0,8–1,6 mln parametrów, krótkie treningi).
-Wszystko tutaj działa na CUDA (bf16), a w razie braku GPU również na CPU, ale tylko do testów.
+Kontynuacja eksperymentów z `experiments/` (CPU). Obecny plan to **mała wersja badania** na 2 kartach
+RTX 2080 Ti (11 GB): najpierw tekst i wizja, małe modele (0,8–1,6 mln parametrów), żeby szybko mieć wyniki.
+Większe rozmiary, inne korpusy i grokking są w kodzie, ale odłożone na później.
 
-## Co jest w środku
+## Zasady
 
-| Plik | Do czego |
-|---|---|
-| `lm_models.py` | BDH z repo (`bdh.py`, te same wagi i obliczenia), BDH według Eq. (8) z pracy, GPT-2. Rozmiary `xs`/`s`/`m`/`l` (1,6 / 12,7 / 25 / 57 mln parametrów, BDH i GPT-2 wyrównane) |
-| `vision_models.py` | BDH-Vision i ViT, rozmiary `xs`/`s`/`m` (0,8 / 2,7 / 21 mln, `m` = szerokość ViT-S) |
-| `tests/test_models.py` | sprawdza, że nowe implementacje dają **te same logity** co oryginały i że checkpointing nie zmienia gradientów |
-| `prepare_text.py` | przerabia **lokalne** kopie enwik8, text8, WikiText-103 i Shakespeare'a na pliki bajtowe; niczego nie pobiera |
-| `check_data.py` | sprawdza, czy wszystkie zbiory są na miejscu (bez pobierania) |
-| `train_lm.py` | trening modelu językowego na bajtach: krzywe, strata val/test w bitach na bajt, szybkość, pamięć, rzadkość, długi kontekst |
-| `train_vision.py` | MNIST, Fashion-MNIST, SVHN, CIFAR-10, CIFAR-100; augmentacja na GPU, label smoothing, opcjonalny mixup |
-| `grokking.py` | arytmetyka modularna (a+b, a/b, a²+ab+b² mod 97), kiedy model zapamiętuje, a kiedy uogólnia |
-| `sweep.py` | siatka lr × weight decay × dropout; ten sam protokół dla każdego modelu; `pick` wybiera najlepsze na zbiorze walidacyjnym |
-| `plan.py` | tworzy kolejki zadań dla faz; `estimate` liczy godziny GPU z przebiegów próbnych |
-| `run_queue.sh` | uruchamia kolejkę na wszystkich widocznych GPU; gotowe zadania pomija, więc można wznawiać |
-| `run_all.sh` | wszystkie fazy po kolei |
-| `summarize.py` | zbiera wyniki do CSV w `results/summary/` (średnia i odchylenie po ziarnach) |
-| `slurm/job.sbatch` | szablon zadania SLURM (do uzupełnienia: partycja, liczba GPU) |
+- **Niczego nie pobieramy na serwer.** Obrazy z `/shared/sets/datasets` (układ torchvision), tekst to
+  TinyStories z `/shared/sets/datasets/tinystories` czytany prosto z pliku `.txt`. Hugging Face w trybie offline.
+- **Nic nie instalujemy.** Zadania działają w gotowym obrazie `/shared/sets/singularity/pytorch_24.12-py3.sif`
+  (PyTorch 2.6, torchvision 0.20).
+- **Na `gw.gmum` tylko lekkie rzeczy:** `git`, `python3 gpu/plan.py`, `bash gpu/slurm/submit.sh`, `squeue`, logi.
+  Trening idzie wyłącznie przez SLURM.
+- Każde zadanie: 1 GPU, 4 CPU, 16 GB RAM; najwyżej 2 naraz (limit partycji `student`).
 
-## Jak uruchomić na serwerze GMUM
+## Precyzja
 
-**Na serwerze niczego nie pobieramy.** Zbiory danych już tam są; skrypty tylko je czytają
-(`download=False`, Hugging Face w trybie offline). Środowisko Pythona: użyć istniejącego (moduły / conda na
-serwerze); doinstalowanie czegokolwiek tylko po uzgodnieniu.
+RTX 2080 Ti nie ma bf16, więc trening idzie w fp16 ze skalowaniem straty (GradScaler), dokładnie jak w
+oryginalnym `train.py` BDH. Jedna różnica: **uwaga BDH liczona jest w fp32**, bo nie ma softmaxu i jej sumy
+rosną z długością tekstu (w Eq. (8) zmierzyliśmy do ~34 000 przy długości 256, a limit fp16 to 65 504).
+Przebieg próbny porównuje fp16 z czystym fp32 (`--precision fp32`). Wyniki zapisują liczbę pominiętych kroków
+(`skipped_steps`) i strat innych niż liczba (`nonfinite_losses`).
+
+## Punkty kontrolne
+
+Co 10 minut treningu (`--ckpt_every_min`) i 3 minuty przed limitem czasu SLURM zapisywany jest stan treningu
+(wagi, optymalizator, skaler, numer kroku, stan losowania) do `$BDH_CKPT/resume/<tag>.pt` (domyślnie
+`~/bdh_ckpt`), nadpisywany za każdym razem. Przerwane zadanie wraca do kolejki i kontynuuje od punktu kontrolnego
+dokładnie tak, jakby przerwy nie było (sprawdzone: ten sam wynik co do ostatniej cyfry). Po zakończeniu punkt
+kontrolny jest usuwany; końcowe wagi (`--save`, tylko główne treningi) trafiają do `$BDH_CKPT/lm/` i `vision/`.
+Rozmiar: ok. 20 MB punktu kontrolnego i 6 MB wag na model.
+
+## Po kolei
+
+Na `gw.gmum`:
 
 ```bash
 git clone -b bdh-gpu https://github.com/bartSiwa/bdh_tests && cd bdh_tests
-export BDH_VISION_ROOT=/ścieżka/do/zbiorów/obrazów   # układ torchvision: MNIST/, FashionMNIST/, cifar-10-batches-py/, ...
-export BDH_TEXT_ROOT=$PWD/data/text                  # tu trafią pliki bajtowe (tylko nasze, poza katalogiem ze zbiorami)
-python gpu/prepare_text.py --enwik8 ŚCIEŻKA --text8 ŚCIEŻKA --wikitext103 ŚCIEŻKA --shakespeare ŚCIEŻKA
-python gpu/tests/test_models.py                      # równoważność z oryginałami
-bash gpu/run_all.sh check smoke                      # czy wszystkie zbiory są; krótkie przebiegi próbne
-python gpu/plan.py estimate                          # ile godzin GPU zajmą kolejne fazy
 ```
 
-Jeśli zbiory obrazów są w innym układzie niż torchvision (np. ImageFolder, .npz), trzeba dopisać ich wczytywanie
-w `train_vision.py` (funkcja `load`), a nie pobierać kopii.
+1. **Przebieg próbny** (QoS `test`, ok. 10 krótkich zadań):
+   ```bash
+   python3 gpu/plan.py smoke && bash gpu/slurm/submit.sh gpu/queues/smoke.txt test 01:00:00
+   ```
+   Po zakończeniu (`squeue -u $USER` jest puste):
+   ```bash
+   python3 gpu/plan.py estimate_small
+   ```
+   pokazuje szybkość, pamięć, porównanie fp16/fp32 i szacowany czas reszty.
+2. **Tekst, dobór hiperparametrów:**
+   ```bash
+   python3 gpu/plan.py text_hp && bash gpu/slurm/submit.sh gpu/queues/text_hp.txt
+   python3 gpu/sweep.py pick lm --size xs --data tinystories
+   ```
+3. **Tekst, główne treningi:** `python3 gpu/plan.py text_main && bash gpu/slurm/submit.sh gpu/queues/text_main.txt`
+4. **Wizja, dobór hiperparametrów:** `python3 gpu/plan.py vis_hp && bash gpu/slurm/submit.sh gpu/queues/vis_hp.txt`,
+   potem `python3 gpu/sweep.py pick vision --vsize xs --data cifar10`
+5. **Wizja, główne treningi:** `python3 gpu/plan.py vis_main && bash gpu/slurm/submit.sh gpu/queues/vis_main.txt`
+6. **ViT przy równym czasie:** `python3 gpu/plan.py vis_eqtime && bash gpu/slurm/submit.sh gpu/queues/vis_eqtime.txt`
 
-Potem fazy po kolei (bezpośrednio albo przez `sbatch gpu/slurm/job.sbatch FAZA ...`):
+Kroki 2 i 4 mogą iść równolegle (każdy zajmie najwyżej 2 karty, więc razem i tak po 2 naraz w kolejce).
+Ponowne `submit.sh` dla tej samej kolejki wysyła tylko to, co nie ma jeszcze wyniku.
 
-1. `lm_hp`: siatka hiperparametrów dla BDH, BDH Eq. (8) i GPT-2 (rozmiar `s`, enwik8, 3000 kroków, 30 ustawień na model). Na koniec `sweep.py pick` zapisuje `results/hp_best/*.json`.
-2. `lm_main`: długie treningi z najlepszymi ustawieniami: `s` (20 tys. kroków, 3 ziarna) i `m` (30 tys., 2 ziarna) na enwik8, text8 i WikiText-103, plus Shakespeare w rozmiarze `xs`.
-3. `lm_eqtime`: GPT-2 trenowany tyle samo czasu co BDH; liczbę kroków wylicza się z zmierzonej szybkości.
-4. `grok`: 63 krótkie zadania, kilka na jednym GPU.
-5. `vis_hp`: siatka dla BDH-Vision i ViT na CIFAR-10, ze zbiorem walidacyjnym wydzielonym z treningu (test nietknięty).
-6. `vis_main`: 5 zbiorów × 3 ziarna w rozmiarze `s`, rozmiar `m` na CIFAR-10/100, BDH przyczynowy.
-7. `vis_eqtime`: ViT trenowany tyle samo czasu co BDH-Vision.
+Wyniki: `gpu/results/` (JSON) i `python3 gpu/summarize.py` → `gpu/results/summary/*.csv`. Żeby je przenieść:
+`git add gpu/results && git commit -m "wyniki" && git push`. Logi zadań: `gpu/logs/`.
 
-Wyniki trafiają do `gpu/results/` jako JSON i do `gpu/results/summary/*.csv`. Żeby je przenieść z powrotem:
-`git add gpu/results && git commit -m "wyniki GPU" && git push`. Wagi modeli (`--save`) idą do `ckpt/`, który nie jest w gicie.
+## Pliki
 
-## Decyzje i zastrzeżenia
+| Plik | Do czego |
+|---|---|
+| `lm_models.py` | BDH z repo (`bdh.py`, te same obliczenia), BDH według Eq. (8), GPT-2 |
+| `vision_models.py` | BDH-Vision i ViT |
+| `tests/test_models.py` | nowe implementacje dają te same logity co oryginały |
+| `train_lm.py`, `train_vision.py`, `grokking.py` | treningi (fp16 + skalowanie, punkty kontrolne) |
+| `sweep.py` | siatka hiperparametrów, osobno dla każdego modelu; `pick` wybiera najlepsze na zbiorze walidacyjnym |
+| `plan.py` | tworzy kolejki zadań dla faz; `estimate_small` szacuje czas z przebiegu próbnego |
+| `slurm/submit.sh`, `slurm/array_job.sh` | wysyłają kolejkę jako tablicę zadań SLURM, uruchamiają w obrazie Singularity |
+| `resume.py` | punkty kontrolne |
+| `summarize.py` | tabele CSV z wynikami |
+| `run_queue.sh`, `run_all.sh`, `slurm/job.sbatch` | stary sposób (jedno zadanie z kilkoma GPU); na GMUM nie używać |
 
-- **Eq. (8) z własnymi hiperparametrami.** Każdy model ma własną siatkę i własne najlepsze ustawienie, wybrane na zbiorze walidacyjnym. Wybór jest robiony na rozmiarze `s`, a potem przenoszony na `m`. To przybliżenie: optymalny lr zwykle maleje z rozmiarem. Jeśli najlepszy lr wypada na brzegu siatki, `pick` to zgłasza.
-- **Krótki budżet w przeszukiwaniu** (15% długiego treningu) faworyzuje ustawienia, które szybko startują. Ten sam protokół dla wszystkich modeli.
-- **Pamięć BDH.** BDH trzyma aktywacje o rozmiarze batch × bloki × liczba neuronów (16–50 tys.) w każdej warstwie. Dlatego `s` i `m` używają checkpointingu warstw i mikro-batchy. Przebieg `smoke` pokaże szczytową pamięć; jeśli brakuje, zmniejsz `--micro_batch` w `plan.py` (`LM_MEM`).
-- **Koszt obliczeń.** BDH przy tej samej liczbie parametrów wykonuje kilka-kilkanaście razy więcej operacji na token niż GPT-2 (każda warstwa liczy macierze d × n z n ≫ d). Na GPU rzadkie aktywacje tego nie zmniejszają. Stąd fazy z równym czasem.
-- **Grokking.** Ustawienia jak w literaturze (AdamW, wd 1,0, batch 512, 50 tys. kroków). Kontrola bez weight decay pokazuje, czy uogólnienie zależy od regularyzacji, jak u Transformerów.
-- **Długi kontekst** mierzony tylko dla BDH (GPT-2 ma wyuczone pozycje do długości bloku). Publiczny kod BDH nie ma tłumienia starych synaps, więc spodziewana jest degradacja jak na CPU.
-- Ustawienia treningu różnią się od tych z CPU (weight decay tylko na macierzach, betas 0,9/0,95, label smoothing w wizji), więc liczb nie należy porównywać jeden do jednego z `experiments/`.
+Dobór hiperparametrów używa zbioru walidacyjnego: dla TinyStories pierwsza połowa oficjalnego pliku
+`valid`, dla CIFAR-10 5000 obrazów wydzielonych z treningu. Druga połowa `valid` i zbiór testowy CIFAR-10 służą
+tylko do raportowania wyników.

@@ -18,7 +18,8 @@ import torch
 import torch.nn.functional as F
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import Timer, autocast, device, env_info, make_opt, n_params, save_json, seed_all  # noqa: E402
+import common  # noqa: E402
+from common import Timer, autocast, device, env_info, make_opt, make_scaler, n_params, opt_step, save_json, seed_all  # noqa
 from lm_models import BDHCode, BDHEq8, base_models, bdh  # noqa: E402
 
 p = argparse.ArgumentParser()
@@ -37,11 +38,13 @@ p.add_argument("--mult", type=int, default=16, help="BDH: neurons n = mult * d")
 p.add_argument("--seed", type=int, default=1)
 p.add_argument("--eval_every", type=int, default=100)
 p.add_argument("--stop_after_grok", type=int, default=5000, help="stop this many steps after val acc >= 99%% (0 = never)")
+p.add_argument("--precision", default="auto", choices=["auto", "fp32"])
 p.add_argument("--tag", default=None)
 p.add_argument("--out", default="grok")
 a = p.parse_args()
 a.tag = a.tag or f"{a.model}_{a.op}_frac{a.frac:g}_wd{a.wd:g}_seed{a.seed}"
 
+common.set_precision(a.precision)
 dev = device()
 seed_all(a.seed)
 P = a.p
@@ -72,6 +75,7 @@ else:
     model = (BDHCode if a.model == "bdh" else BDHEq8)(cfg)
 model.to(dev)
 opt = make_opt(model, a.lr, a.wd, betas=(0.9, 0.98))
+scaler = make_scaler(dev)
 
 
 def run(x):
@@ -114,9 +118,8 @@ for step in range(a.steps + 1):
     with timer:
         idx = torch.randint(0, n_tr, (min(a.batch, n_tr),), device=dev, generator=gen)
         loss = F.cross_entropy(run(Xtr[idx]), Ctr[idx])
-        loss.backward()
-        opt.step()
-        opt.zero_grad(set_to_none=True)
+        scaler.scale(loss).backward()
+        opt_step(model, opt, scaler, 0)
 
 log["steps_done"] = step
 log["train_time_s"] = timer.total

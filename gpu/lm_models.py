@@ -30,6 +30,19 @@ PRESETS = {
 }
 
 
+FP32_ATTENTION = True  # BDH attention has no softmax: sums grow with length and can exceed fp16's 65504
+
+
+def attention(attn, xs, v):
+    """bdh.Attention, computed in fp32 under mixed precision (same maths; only the number format differs)."""
+    dt = xs.device.type
+    if FP32_ATTENTION and torch.is_autocast_enabled(dt):
+        with torch.autocast(dt, enabled=False):
+            q = xs.float()
+            return attn(Q=q, K=q, V=v.float())
+    return attn(Q=xs, K=xs, V=v)
+
+
 def _stat(model, x, y, xy):
     if model.stats is not None:
         model.stats.append({"x_active": (x > 0).float().mean().item(), "y_active": (y > 0).float().mean().item(),
@@ -45,7 +58,7 @@ class BDHCode(bdh.BDH):
         C = self.config
         nh, N = C.n_head, C.n_embd * C.mlp_internal_dim_multiplier // C.n_head
         x_sparse = F.relu(x @ self.encoder)
-        a = self.ln(self.attn(Q=x_sparse, K=x_sparse, V=x))
+        a = self.ln(attention(self.attn, x_sparse, x))
         y_sparse = F.relu(a @ self.encoder_v)
         xy = x_sparse * y_sparse
         _stat(self, x_sparse, y_sparse, xy)
@@ -75,7 +88,7 @@ class BDHEq8(bdh.BDH):
         nh, N = C.n_head, C.n_embd * C.mlp_internal_dim_multiplier // C.n_head
         inc = F.relu(v @ self.encoder)
         x = inc if x is None else x + inc
-        a = self.ln(self.attn(Q=x, K=x, V=v))
+        a = self.ln(attention(self.attn, x, v))
         y_sparse = F.relu(a @ self.encoder_v)
         y = y_sparse * x
         _stat(self, x, y_sparse, y)

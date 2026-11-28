@@ -23,10 +23,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from common import RESULTS  # noqa: E402
 
-GRID = {
-    "lm": {"lr": [2.5e-4, 5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.0, 0.1, 0.3], "dropout": [0.0, 0.1]},
-    "vision": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.05, 0.1, 0.3], "dropout": [0.0, 0.1]},
+GRIDS = {
+    "full": {
+        "lm": {"lr": [2.5e-4, 5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.0, 0.1, 0.3], "dropout": [0.0, 0.1]},
+        "vision": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.05, 0.1, 0.3], "dropout": [0.0, 0.1]},
+    },
+    # the small study (student partition): 4 learning rates x 2 weight decays, dropout fixed at 0.1
+    "small": {
+        "lm": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.0, 0.1], "dropout": [0.1]},
+        "vision": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.05, 0.2], "dropout": [0.1]},
+    },
 }
+GRID = GRIDS["full"]
 
 
 def fmt(v):
@@ -34,17 +42,18 @@ def fmt(v):
 
 
 def emit(a):
-    g = GRID[a.kind]
+    g = GRIDS[a.grid][a.kind]
     for m, lr, wd, dr in itertools.product(a.models, g["lr"], g["wd"], g["dropout"]):
         if a.kind == "lm":
             tag = f"{m}_{a.size}_{a.data}_lr{fmt(lr)}_wd{fmt(wd)}_do{fmt(dr)}"
             print(f"python gpu/train_lm.py --model {m} --size {a.size} --data {a.data} --steps {a.steps} "
                   f"--block {a.block} --batch {a.batch} --lr {lr} --wd {wd} --dropout {dr} --long_ctx 0 "
-                  f"--eval_every {max(100, a.steps // 10)} --final_eval_batches 50 --out hp_lm --tag {tag} {a.extra}")
+                  f"--eval_every {max(100, a.steps // 10)} --final_eval_batches 50 --out hp_lm --tag {tag} {a.extra}"
+                  .strip())
         else:
             tag = f"{m}_{a.vsize}_{a.data}_lr{fmt(lr)}_wd{fmt(wd)}_do{fmt(dr)}"
             print(f"python gpu/train_vision.py --model {m} --size {a.vsize} --data {a.data} --epochs {a.epochs} "
-                  f"--lr {lr} --wd {wd} --dropout {dr} --holdout 5000 --out hp_vision --tag {tag} {a.extra}")
+                  f"--lr {lr} --wd {wd} --dropout {dr} --holdout 5000 --out hp_vision --tag {tag} {a.extra}".strip())
 
 
 def pick(a):
@@ -80,7 +89,7 @@ def pick(a):
             b = rs[0]
             best = {"lr": b["lr"], "wd": b["wd"], "dropout": b["dropout"], "sweep_score": b["score"]}
             # the best lr at the edge of the grid means the grid was too narrow: say so
-            g = GRID[a.kind]["lr"]
+            g = GRIDS[a.grid][a.kind]["lr"]
             if b["lr"] in (g[0], g[-1]):
                 best["warning"] = "best lr is at the edge of the grid; extend GRID and rerun"
                 print("  !! best lr at the edge of the grid")
@@ -101,5 +110,6 @@ if __name__ == "__main__":
     p.add_argument("--block", type=int, default=512)
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--extra", default="", help="extra flags appended to every command")
+    p.add_argument("--grid", default="full", choices=list(GRIDS))
     a = p.parse_args()
     emit(a) if a.action == "emit" else pick(a)

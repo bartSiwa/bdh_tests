@@ -1,5 +1,18 @@
 """Writes the job queues of the GPU study (one command per line) to gpu/queues/<phase>.txt.
 
+CURRENT PLAN = the small study (2 x RTX 2080 Ti, partition student), run with gpu/slurm/submit.sh:
+  smoke       ~10 short jobs: does everything run, speed, memory, fp16 vs fp32 check       (qos test)
+  text_hp     TinyStories bytes, BDH / BDH Eq.(8) / GPT-2 (~1.6M), 4 lr x 2 wd, 2000 steps  (24 jobs)
+  text_main   best setting per model, 10000 steps, 3 seeds                                   (9 jobs)
+  vis_hp      CIFAR-10, BDH-Vision / ViT (~0.8M), 4 lr x 2 wd, 20 epochs, 5k held-out val    (16 jobs)
+  vis_main    best setting per model, 100 epochs, 3 seeds                                    (6 jobs)
+  vis_eqtime  ViT trained as long (in time) as BDH-Vision                                    (1 job)
+  usage: python gpu/plan.py text_hp && bash gpu/slurm/submit.sh gpu/queues/text_hp.txt
+         python gpu/sweep.py pick lm --size xs --data tinystories     (after text_hp, before text_main)
+         python gpu/sweep.py pick vision --vsize xs --data cifar10    (after vis_hp, before vis_main)
+
+The larger phases below (sizes s/m, several corpora, grokking) are kept for later.
+
 usage: python gpu/plan.py PHASE          then: bash gpu/run_queue.sh gpu/queues/PHASE.txt
        python gpu/plan.py estimate       projected GPU hours of every phase, from the smoke runs
 
@@ -43,7 +56,7 @@ GROK_SEEDS = [1, 2, 3]
 def hp(kind_model, size, data):
     f = os.path.join(RES, "hp_best", f"{kind_model}_{size}_{data}.json")
     if not os.path.exists(f):
-        sys.exit(f"missing {f}: run the sweep phase and `python gpu/sweep.py pick ...` first")
+        sys.exit(f"missing {f}: run the sweep phase and `python3 gpu/sweep.py pick ...` first")
     return f"--hp gpu/results/hp_best/{kind_model}_{size}_{data}.json"
 
 
@@ -140,6 +153,92 @@ def phase(name):
         fh.write("\n".join(L) + "\n")
 
 
+# ---------------- the small study ----------------
+S_TEXT, S_LM_SIZE, S_BLOCK, S_BATCH = "tinystories", "xs", 256, 32
+S_TEXT_HP_STEPS, S_TEXT_STEPS = 2000, 10000
+S_VIS, S_VIS_SIZE, S_VIS_HP_EPOCHS, S_VIS_EPOCHS = "cifar10", "xs", 20, 100
+S_SEEDS = [1, 2, 3]
+SMALL = ("smoke", "text_hp", "text_main", "vis_hp", "vis_main", "vis_eqtime")
+
+
+def small_phase(name):
+    L = []
+    lm = f"python gpu/train_lm.py --size {S_LM_SIZE} --data {S_TEXT} --block {S_BLOCK} --batch {S_BATCH}"
+    vis = f"python gpu/train_vision.py --size {S_VIS_SIZE} --data {S_VIS}"
+    if name == "smoke":
+        L.append("python gpu/check_data.py")  # first: are the datasets where we expect them
+        for m in LM_MODELS:  # speed + a short learning curve per model
+            L.append(f"{lm} --model {m} --steps 300 --eval_every 100 --final_eval_batches 20 --out smoke "
+                     f"--tag text_{m}")
+        for m in ("bdh", "bdh_eq8"):  # the same runs in plain fp32: fp16 must give (almost) the same losses
+            L.append(f"{lm} --model {m} --steps 300 --eval_every 100 --final_eval_batches 20 --precision fp32 "
+                     f"--out smoke --tag text_{m}_fp32")
+        for m in ("bdh", "vit"):
+            L.append(f"{vis} --model {m} --epochs 2 --out smoke --tag vis_{m}")
+        L.append(f"{vis} --model bdh --epochs 2 --precision fp32 --out smoke --tag vis_bdh_fp32")
+    elif name == "text_hp":
+        os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit lm --grid small --models "
+                  f"{' '.join(LM_MODELS)} --size {S_LM_SIZE} --data {S_TEXT} --steps {S_TEXT_HP_STEPS} "
+                  f"--block {S_BLOCK} --batch {S_BATCH} > {QDIR}/text_hp.txt")
+        return
+    elif name == "text_main":
+        for seed in S_SEEDS:
+            for m in LM_MODELS:
+                L.append(f"{lm} --model {m} --steps {S_TEXT_STEPS} --seed {seed} {hp(m, S_LM_SIZE, S_TEXT)} "
+                         f"--save --tag {m}_{S_LM_SIZE}_{S_TEXT}_seed{seed}")
+    elif name == "vis_hp":
+        os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit vision --grid small --models bdh vit "
+                  f"--vsize {S_VIS_SIZE} --data {S_VIS} --epochs {S_VIS_HP_EPOCHS} > {QDIR}/vis_hp.txt")
+        return
+    elif name == "vis_main":
+        for seed in S_SEEDS:
+            for m in ("bdh", "vit"):
+                L.append(f"{vis} --model {m} --epochs {S_VIS_EPOCHS} --seed {seed} {hp(m, S_VIS_SIZE, S_VIS)} "
+                         f"--save --tag {m}_{S_VIS_SIZE}_{S_VIS}_seed{seed}")
+    elif name == "vis_eqtime":
+        b = os.path.join(RES, "vision", f"bdh_{S_VIS_SIZE}_{S_VIS}_seed1.json")
+        v = os.path.join(RES, "vision", f"vit_{S_VIS_SIZE}_{S_VIS}_seed1.json")
+        if not (os.path.exists(b) and os.path.exists(v)):
+            sys.exit("vis_eqtime needs the seed-1 results of vis_main")
+        br, vr = json.load(open(b)), json.load(open(v))
+        ep = int(br["train_time_s"] / (vr["train_time_s"] / vr["epochs_done"]))
+        L.append(f"{vis} --model vit --epochs {ep} --seed 1 {hp('vit', S_VIS_SIZE, S_VIS)} --save "
+                 f"--tag vit_{S_VIS_SIZE}_{S_VIS}_eqtime_seed1")
+    with open(os.path.join(QDIR, f"{name}.txt"), "w") as fh:
+        fh.write("\n".join(L) + "\n")
+
+
+def estimate_small():
+    """Hours of the small study from the smoke runs (GPU time; wall time = sum / 2 GPUs, plus queueing)."""
+    r = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(RES, "smoke", "*.json"))}
+    need = [f"text_{m}" for m in LM_MODELS] + ["vis_bdh", "vis_vit"]
+    miss = [k for k in need if k not in r]
+    if miss:
+        sys.exit(f"smoke results missing: {miss}")
+    print("smoke runs:")
+    for k, v in sorted(r.items()):
+        extra = f"skipped steps {v.get('skipped_steps')}, " if "skipped_steps" in v else ""
+        if k.startswith("text"):
+            print(f"  {k:20s} {v['train_time_s'] / v['steps_done']:.3f} s/step, val {v.get('final_val', float('nan')):.3f}, "
+                  f"{extra}mem {v.get('peak_mem_gb', 0):.1f} GB, {v.get('amp_dtype')}")
+        else:
+            print(f"  {k:20s} {v['train_time_s'] / v['epochs_done'] / 60:.2f} min/epoch, acc "
+                  f"{v.get('final_test_acc', float('nan')):.3f}, {extra}mem {v.get('peak_mem_gb', 0):.1f} GB")
+    sps = {m: r[f"text_{m}"]["train_time_s"] / r[f"text_{m}"]["steps_done"] for m in LM_MODELS}
+    spe = {m: r[f"vis_{m}"]["train_time_s"] / r[f"vis_{m}"]["epochs_done"] for m in ("bdh", "vit")}
+    ph = {"text_hp": sum(sps[m] * S_TEXT_HP_STEPS * 8 for m in LM_MODELS),
+          "text_main": sum(sps[m] * S_TEXT_STEPS * len(S_SEEDS) for m in LM_MODELS),
+          # hp runs train on 45k of the 50k images
+          "vis_hp": sum(spe[m] * 0.9 * S_VIS_HP_EPOCHS * 8 for m in ("bdh", "vit")),
+          "vis_main": sum(spe[m] * S_VIS_EPOCHS * len(S_SEEDS) for m in ("bdh", "vit")),
+          "vis_eqtime": spe["bdh"] * S_VIS_EPOCHS}
+    print("\nestimated (training only; evaluation adds ~10-20%):")
+    for k, s in ph.items():
+        print(f"  {k:11s} {s / 3600:6.1f} GPU-h  ->  ~{s / 3600 / 2:5.1f} h on 2 GPUs")
+    tot = sum(ph.values()) / 3600
+    print(f"  {'total':11s} {tot:6.1f} GPU-h  ->  ~{tot / 2:5.1f} h on 2 GPUs")
+
+
 def estimate():
     """GPU hours per phase, from smoke-run speed (1 GPU; divide by the number of GPUs)."""
     sm = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(RES, "smoke", "*.json"))}
@@ -164,7 +263,9 @@ if __name__ == "__main__":
     os.makedirs(QDIR, exist_ok=True)
     if sys.argv[1] == "estimate":
         estimate()
+    elif sys.argv[1] == "estimate_small":
+        estimate_small()
     else:
-        phase(sys.argv[1])
+        small_phase(sys.argv[1]) if sys.argv[1] in SMALL else phase(sys.argv[1])
         print(open(os.path.join(QDIR, f"{sys.argv[1]}.txt")).read().count("\n"), "jobs ->",
               f"gpu/queues/{sys.argv[1]}.txt")

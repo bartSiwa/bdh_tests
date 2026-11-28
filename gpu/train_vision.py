@@ -22,7 +22,10 @@ import torch.nn.functional as F
 import torchvision
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import CKPT, VISION_ROOT, Timer, autocast, device, env_info, lr_at, make_opt, n_params, save_json, seed_all  # noqa
+import common  # noqa: E402
+from common import (CKPT, VISION_ROOT, Timer, autocast, device, env_info, lr_at, make_opt, make_scaler,  # noqa
+                    n_params, opt_step, save_json, seed_all)
+from resume import Resumer, rng_state, set_rng_state  # noqa: E402
 from vision_models import make_vision  # noqa: E402
 
 p = argparse.ArgumentParser()
@@ -45,6 +48,8 @@ p.add_argument("--max_minutes", type=float, default=0)
 p.add_argument("--ckpt_layers", action="store_true")
 p.add_argument("--compile", action="store_true")
 p.add_argument("--save", action="store_true")
+p.add_argument("--precision", default="auto", choices=["auto", "fp32"])
+p.add_argument("--ckpt_every_min", type=float, default=10, help="training checkpoint interval (0 = no checkpoints)")
 p.add_argument("--tag", default=None)
 p.add_argument("--out", default="vision")
 p.add_argument("--root", default=VISION_ROOT, help="existing dataset directory")
@@ -55,6 +60,7 @@ if a.hp:
         if k in hp:
             setattr(a, k, hp[k])
 a.tag = a.tag or f"{a.model}_{a.size}_{a.data}_seed{a.seed}"
+common.set_precision(a.precision)
 dev = device()
 seed_all(a.seed)
 
@@ -115,6 +121,7 @@ if a.ckpt_layers and hasattr(model, "use_ckpt"):
     model.use_ckpt = True
 fwd = torch.compile(model) if a.compile else model
 opt = make_opt(model, a.lr, a.wd, betas=(0.9, 0.999))
+scaler = make_scaler(dev)
 
 
 @torch.no_grad()
@@ -135,14 +142,35 @@ total = a.epochs * spe
 warm = int(a.warmup_epochs * spe)
 gen = torch.Generator(device=dev).manual_seed(a.seed)
 log = {"args": vars(a), "params": n_params(model), "env": env_info(dev), "n_train": len(xtr),
-       "eval_set": "val (holdout)" if a.holdout else "test", "curve": []}
-print(f"{a.tag}: {a.model}/{a.size} params={log['params'] / 1e6:.2f}M {a.data} {tuple(xtr.shape)} on {dev}", flush=True)
+       "eval_set": "val (holdout)" if a.holdout else "test", "curve": [],
+       "amp_dtype": str(common.amp_dtype(dev)), "skipped_steps": 0}
 timer, step, t0 = Timer(dev), 0, time.time()
-for ep in range(a.epochs):
-    perm = torch.randperm(len(xtr), device=dev, generator=gen)
-    tl = torch.zeros((), device=dev)
-    with timer:
-        for b in range(spe):
+ep0, b0, perm, tl = 0, 0, None, None
+res = Resumer(a.tag, a.ckpt_every_min, enabled=a.ckpt_every_min > 0)
+st = res.load()
+if st:
+    model.load_state_dict(st["model"])
+    opt.load_state_dict(st["opt"])
+    scaler.load_state_dict(st["scaler"])
+    set_rng_state(st["rng"], gen)
+    log, step, timer.total = st["log"], st["step"], st["train_time_s"]
+    ep0, b0, perm, tl = st["epoch"], st["batch"], st["perm"].to(dev), st["tl"].to(dev)
+    log.setdefault("resumed_at", []).append(step)
+print(f"{a.tag}: {a.model}/{a.size} params={log['params'] / 1e6:.2f}M {a.data} {tuple(xtr.shape)} on {dev} "
+      f"({log['amp_dtype']})" + (f", resumed in epoch {ep0 + 1}" if st else ""), flush=True)
+ep = ep0
+for ep in range(ep0, a.epochs):
+    if perm is None:  # a fresh epoch (a resumed one keeps its order and running loss)
+        perm = torch.randperm(len(xtr), device=dev, generator=gen)
+        tl = torch.zeros((), device=dev)
+    for b in range(b0, spe):
+        if res.due():
+            res.save({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
+                      "rng": rng_state(gen), "log": log, "step": step, "train_time_s": timer.total,
+                      "epoch": ep, "batch": b, "perm": perm.cpu(), "tl": tl.cpu()})
+            if res.stop:
+                sys.exit(0)  # restarting the same command continues from here
+        with timer:
             for g in opt.param_groups:
                 g["lr"] = lr_at(step, total, a.lr, warm, min_ratio=0.0)
             idx = perm[b * a.batch:(b + 1) * a.batch]
@@ -156,12 +184,11 @@ for ep in range(a.epochs):
                         (1 - lam) * F.cross_entropy(lg, y[j], label_smoothing=a.label_smoothing)
                 else:
                     _, loss = fwd(x, y, label_smoothing=a.label_smoothing)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
-            opt.zero_grad(set_to_none=True)
-            tl += loss.detach()
+            scaler.scale(loss).backward()
+            log["skipped_steps"] += opt_step(model, opt, scaler, 1.0)
+            tl += loss.detach().float()
             step += 1
+    perm, b0 = None, 0
     acc, el = evaluate()
     log["curve"].append({"epoch": ep + 1, "train_loss": (tl / spe).item(), "eval_acc": acc, "eval_loss": el,
                          "train_time_s": timer.total})
@@ -200,6 +227,7 @@ with torch.no_grad(), autocast(dev):
         model.stats = None
 print(f"{a.tag} FINAL {log['eval_set']} acc {acc:.4f}, {log['infer_img_per_s']:.0f} img/s", flush=True)
 save_json(log, a.out, f"{a.tag}.json")
+res.done()
 if a.save:
     os.makedirs(os.path.join(CKPT, "vision"), exist_ok=True)
     torch.save(model.state_dict(), os.path.join(CKPT, "vision", f"{a.tag}.pt"))

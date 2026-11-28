@@ -7,7 +7,8 @@ Stan na 2026-11-25. Pełny opis uruchamiania: `gpu/README.md`.
 - **Nie pobierać na serwer żadnych zbiorów danych ani niczego innego.** Zbiory (MNIST, CIFAR itd.) już są na
   serwerze w odpowiednim katalogu: znaleźć go (albo zapytać) i ustawić `BDH_VISION_ROOT`. Teksty przerobić
   `gpu/prepare_text.py` z lokalnych kopii. Instalacja pakietów tylko po zgodzie użytkownika.
-- Dużych faz nie puszczać bez zgody; najpierw `check`, `smoke` i `python gpu/plan.py estimate`.
+- Dużych faz nie puszczać bez zgody; najpierw `smoke` i `python3 gpu/plan.py estimate_small`.
+- Przed każdym działaniem powiedzieć użytkownikowi, co się robi.
 - Wyniki pushować na gałąź `bdh-gpu` repozytorium `bartSiwa/bdh_tests`.
 
 ## Co już wiadomo (CPU, `experiments/`)
@@ -19,8 +20,11 @@ Stan na 2026-11-25. Pełny opis uruchamiania: `gpu/README.md`.
 
 ## Co jest do zrobienia na GPU
 
-Fazy w `gpu/run_all.sh`: tests → check → smoke → lm_hp → lm_main → lm_eqtime → grok → vis_hp → vis_main → vis_eqtime.
-Po każdej fazie: `python gpu/summarize.py`, commit `gpu/results/`, push na gałąź `bdh-gpu`.
+Mała wersja badania na partycji `student` (2 × RTX 2080 Ti), kroki w `gpu/README.md` („Po kolei”):
+smoke → text_hp → text_main → vis_hp → vis_main → vis_eqtime, wysyłane przez `gpu/slurm/submit.sh`.
+Przed głównymi treningami (text_main, vis_main) zapytać użytkownika o zdanie, pokazując wynik smoke
+(w tym porównanie fp16 z fp32).
+Po każdej fazie: `python3 gpu/summarize.py`, commit `gpu/results/`, push na gałąź `bdh-gpu`.
 
 ## Co potem
 
