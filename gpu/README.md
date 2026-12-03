@@ -19,7 +19,9 @@ Większe rozmiary, inne korpusy i grokking są w kodzie, ale odłożone na póź
 RTX 2080 Ti nie ma bf16, więc trening idzie w fp16 ze skalowaniem straty (GradScaler), dokładnie jak w
 oryginalnym `train.py` BDH. Jedna różnica: **uwaga BDH liczona jest w fp32**, bo nie ma softmaxu i jej sumy
 rosną z długością tekstu (w Eq. (8) zmierzyliśmy do ~34 000 przy długości 256, a limit fp16 to 65 504).
-Przebieg próbny porównuje fp16 z czystym fp32 (`--precision fp32`). Wyniki zapisują liczbę pominiętych kroków
+Przebieg próbny porównuje fp16 z czystym fp32 (`--precision fp32`). Wynik na RTX 2080 Ti: te same straty,
+ale przy tekście fp32 było ok. 1,7× szybsze (fp16 wymaga konwersji wokół uwagi liczonej w fp32), więc
+**fazy tekstowe idą w fp32**, a wizja w fp16 ze skalowaniem (tam fp16 jest szybsze). Wyniki zapisują liczbę pominiętych kroków
 (`skipped_steps`) i strat innych niż liczba (`nonfinite_losses`).
 
 ## Punkty kontrolne
@@ -39,9 +41,9 @@ Na `gw.gmum`:
 git clone -b bdh-gpu https://github.com/bartSiwa/bdh_tests && cd bdh_tests
 ```
 
-1. **Przebieg próbny** (QoS `test`, ok. 10 krótkich zadań):
+1. **Przebieg próbny** (ok. 10 krótkich zadań; QoS `quick`, bo `test` pozwala mieć tylko 2 wysłane zadania):
    ```bash
-   python3 gpu/plan.py smoke && bash gpu/slurm/submit.sh gpu/queues/smoke.txt test 01:00:00
+   python3 gpu/plan.py smoke && bash gpu/slurm/submit.sh gpu/queues/smoke.txt quick 01:00:00
    ```
    Po zakończeniu (`squeue -u $USER` jest puste):
    ```bash

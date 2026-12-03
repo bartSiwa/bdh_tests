@@ -155,6 +155,9 @@ def phase(name):
 
 # ---------------- the small study ----------------
 S_TEXT, S_LM_SIZE, S_BLOCK, S_BATCH = "tinystories", "xs", 256, 32
+# Text in plain fp32: on the RTX 2080 Ti the smoke runs gave the same losses as fp16 but were ~1.7x faster
+# (fp16 needs casts around the fp32 BDH attention). Vision stays in fp16 + loss scaling (faster there).
+S_TEXT_PRECISION = "--precision fp32"
 S_TEXT_HP_STEPS, S_TEXT_STEPS = 2000, 10000
 S_VIS, S_VIS_SIZE, S_VIS_HP_EPOCHS, S_VIS_EPOCHS = "cifar10", "xs", 20, 100
 S_SEEDS = [1, 2, 3]
@@ -179,13 +182,13 @@ def small_phase(name):
     elif name == "text_hp":
         os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit lm --grid small --models "
                   f"{' '.join(LM_MODELS)} --size {S_LM_SIZE} --data {S_TEXT} --steps {S_TEXT_HP_STEPS} "
-                  f"--block {S_BLOCK} --batch {S_BATCH} > {QDIR}/text_hp.txt")
+                  f"--block {S_BLOCK} --batch {S_BATCH} --extra '{S_TEXT_PRECISION}' > {QDIR}/text_hp.txt")
         return
     elif name == "text_main":
         for seed in S_SEEDS:
             for m in LM_MODELS:
                 L.append(f"{lm} --model {m} --steps {S_TEXT_STEPS} --seed {seed} {hp(m, S_LM_SIZE, S_TEXT)} "
-                         f"--save --tag {m}_{S_LM_SIZE}_{S_TEXT}_seed{seed}")
+                         f"{S_TEXT_PRECISION} --save --tag {m}_{S_LM_SIZE}_{S_TEXT}_seed{seed}")
     elif name == "vis_hp":
         os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit vision --grid small --models bdh vit "
                   f"--vsize {S_VIS_SIZE} --data {S_VIS} --epochs {S_VIS_HP_EPOCHS} > {QDIR}/vis_hp.txt")
@@ -224,7 +227,9 @@ def estimate_small():
         else:
             print(f"  {k:20s} {v['train_time_s'] / v['epochs_done'] / 60:.2f} min/epoch, acc "
                   f"{v.get('final_test_acc', float('nan')):.3f}, {extra}mem {v.get('peak_mem_gb', 0):.1f} GB")
-    sps = {m: r[f"text_{m}"]["train_time_s"] / r[f"text_{m}"]["steps_done"] for m in LM_MODELS}
+    # text phases run in fp32: use the fp32 smoke speed where it was measured (BDH variants)
+    tk = {m: f"text_{m}_fp32" if f"text_{m}_fp32" in r else f"text_{m}" for m in LM_MODELS}
+    sps = {m: r[tk[m]]["train_time_s"] / r[tk[m]]["steps_done"] for m in LM_MODELS}
     spe = {m: r[f"vis_{m}"]["train_time_s"] / r[f"vis_{m}"]["epochs_done"] for m in ("bdh", "vit")}
     ph = {"text_hp": sum(sps[m] * S_TEXT_HP_STEPS * 8 for m in LM_MODELS),
           "text_main": sum(sps[m] * S_TEXT_STEPS * len(S_SEEDS) for m in LM_MODELS),
