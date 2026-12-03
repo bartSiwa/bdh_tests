@@ -32,6 +32,11 @@ GRIDS = {
         "lm": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.0, 0.1], "dropout": [0.1]},
         "vision": {"lr": [5e-4, 1e-3, 2e-3, 4e-3], "wd": [0.05, 0.2], "dropout": [0.1]},
     },
+    # extension after the first text sweep: BDH Eq.(8) and GPT-2 were best at lr = 4e-3, the top of "small"
+    "small_ext": {
+        "lm": {"lr": [8e-3, 1.6e-2], "wd": [0.0, 0.1], "dropout": [0.1]},
+        "vision": {"lr": [8e-3], "wd": [0.05, 0.2], "dropout": [0.1]},
+    },
 }
 GRID = GRIDS["full"]
 
@@ -88,7 +93,9 @@ def pick(a):
             b = rs[0]
             best = {"lr": b["lr"], "wd": b["wd"], "dropout": b["dropout"], "sweep_score": b["score"]}
             # the best lr at the edge of the grid means the grid was too narrow: say so
-            g = GRIDS[a.grid][a.kind]["lr"]
+            # the edge of the lr values actually tried for this model (all grids together)
+            tried = sorted({r["lr"] for r in rows if r["model"] == m})
+            g = [tried[0], tried[-1]]
             if b["lr"] in (g[0], g[-1]):
                 best["warning"] = "best lr is at the edge of the grid; extend GRID and rerun"
                 print("  !! best lr at the edge of the grid")

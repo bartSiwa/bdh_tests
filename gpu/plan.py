@@ -3,6 +3,7 @@
 CURRENT PLAN = the small study (2 x RTX 2080 Ti, partition student), run with gpu/slurm/submit.sh:
   smoke       ~10 short jobs: does everything run, speed, memory, fp16 vs fp32 check       (qos test)
   text_hp     TinyStories bytes, BDH / BDH Eq.(8) / GPT-2 (~1.6M), 4 lr x 2 wd, 2000 steps  (24 jobs)
+  text_hp_ext lr 8e-3 and 1.6e-2 for BDH Eq.(8) and GPT-2 (best lr was at the grid edge)     (8 jobs)
   text_main   best setting per model, 10000 steps, 3 seeds                                   (9 jobs)
   vis_hp      CIFAR-10, BDH-Vision / ViT (~0.8M), 4 lr x 2 wd, 20 epochs, 5k held-out val    (16 jobs)
   vis_main    best setting per model, 100 epochs, 3 seeds                                    (6 jobs)
@@ -168,7 +169,7 @@ S_TEXT_PRECISION = "--precision fp32"
 S_TEXT_HP_STEPS, S_TEXT_STEPS = 2000, 10000
 S_VIS, S_VIS_SIZE, S_VIS_HP_EPOCHS, S_VIS_EPOCHS = "cifar10", "xs", 20, 100
 S_SEEDS = [1, 2, 3]
-SMALL = ("smoke", "text_hp", "text_main", "vis_hp", "vis_main", "vis_eqtime")
+SMALL = ("smoke", "text_hp", "text_hp_ext", "text_main", "vis_hp", "vis_main", "vis_eqtime")
 
 
 def small_phase(name):
@@ -190,6 +191,11 @@ def small_phase(name):
         emit(f"gpu/sweep.py emit lm --grid small --models "
                   f"{' '.join(LM_MODELS)} --size {S_LM_SIZE} --data {S_TEXT} --steps {S_TEXT_HP_STEPS} "
                   f"--block {S_BLOCK} --batch {S_BATCH} --extra '{S_TEXT_PRECISION}' > {QDIR}/text_hp.txt")
+        return
+    elif name == "text_hp_ext":  # larger learning rates for the models whose best lr was at the top of the grid
+        emit(f"gpu/sweep.py emit lm --grid small_ext --models bdh_eq8 gpt2 --size {S_LM_SIZE} --data {S_TEXT} "
+             f"--steps {S_TEXT_HP_STEPS} --block {S_BLOCK} --batch {S_BATCH} --extra '{S_TEXT_PRECISION}' "
+             f"> {QDIR}/text_hp_ext.txt")
         return
     elif name == "text_main":
         for seed in S_SEEDS:
