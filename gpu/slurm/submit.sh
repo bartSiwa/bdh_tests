@@ -19,7 +19,11 @@ mkdir -p gpu/logs gpu/queues/submitted
 P=gpu/queues/submitted/$(basename "$Q" .txt)_$(date +%Y%m%d_%H%M%S).txt
 python3 gpu/slurm/pending.py "$Q" > "$P"
 N=$(grep -c . "$P" || true)
-if [ "$N" -eq 0 ]; then echo "nothing to do: every job in $Q has a result"; rm -f "$P"; exit 0; fi
+if [ "$N" -eq 0 ]; then
+  rm -f "$P"
+  if [ "$(grep -cv '^\s*\(#\|$\)' "$Q" || true)" -eq 0 ]; then echo "error: $Q is empty (did plan.py fail?)"; exit 1; fi
+  echo "nothing to do: every job in $Q has a result"; exit 0
+fi
 echo "$N jobs from $Q -> $P  (partition ${PARTITION:-student}, qos $QOS, time $TIME, $MAX at a time)"
 sbatch --job-name="bdh_$(basename "$Q" .txt)" --partition="${PARTITION:-student}" --qos="$QOS" --time="$TIME" \
   --gres=gpu:1 --cpus-per-task=4 --mem=16G --array="1-$N%$MAX" --signal=B:USR1@180 \

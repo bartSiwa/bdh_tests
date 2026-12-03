@@ -20,8 +20,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from common import RESULTS  # noqa: E402
+RESULTS = os.path.join(HERE, "results")  # standard library only: runs on the gateway's plain python3
 
 GRIDS = {
     "full": {

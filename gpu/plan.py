@@ -53,6 +53,13 @@ GROK_FRACS = [0.3, 0.5]
 GROK_SEEDS = [1, 2, 3]
 
 
+def emit(args):
+    """Runs `sweep.py emit ...` with this same Python; stops with an error instead of leaving an empty queue."""
+    rc = os.system(f"cd {os.path.dirname(HERE)} && {sys.executable} {args}")
+    if rc != 0:
+        sys.exit(f"generating the queue failed (exit code {rc}): {args}")
+
+
 def hp(kind_model, size, data):
     f = os.path.join(RES, "hp_best", f"{kind_model}_{size}_{data}.json")
     if not os.path.exists(f):
@@ -87,7 +94,7 @@ def phase(name):
         for m in LM_MODELS:
             L.append(f"python gpu/grokking.py --model {m} --steps 500 --eval_every 100 --out smoke --tag grok_{m}")
     elif name == "lm_hp":
-        os.system(f"cd {os.path.dirname(HERE)} && python gpu/sweep.py emit lm --models {' '.join(LM_MODELS)} "
+        emit(f"gpu/sweep.py emit lm --models {' '.join(LM_MODELS)} "
                   f"--size s --data enwik8 --steps {LM_HP_STEPS} --extra '{LM_MEM['s']}' > {QDIR}/lm_hp.txt")
         return
     elif name == "lm_main":
@@ -125,7 +132,7 @@ def phase(name):
                 L.append(f"python gpu/grokking.py --model {m} --op add --frac 0.3 --wd 0 --seed {seed} "
                          f"--tag {m}_add_frac0.3_wd0_seed{seed}")
     elif name == "vis_hp":
-        os.system(f"cd {os.path.dirname(HERE)} && python gpu/sweep.py emit vision --models bdh vit --vsize s "
+        emit(f"gpu/sweep.py emit vision --models bdh vit --vsize s "
                   f"--data cifar10 --epochs {VIS_HP_EPOCHS} > {QDIR}/vis_hp.txt")
         return
     elif name == "vis_main":
@@ -180,7 +187,7 @@ def small_phase(name):
             L.append(f"{vis} --model {m} --epochs 2 --out smoke --tag vis_{m}")
         L.append(f"{vis} --model bdh --epochs 2 --precision fp32 --out smoke --tag vis_bdh_fp32")
     elif name == "text_hp":
-        os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit lm --grid small --models "
+        emit(f"gpu/sweep.py emit lm --grid small --models "
                   f"{' '.join(LM_MODELS)} --size {S_LM_SIZE} --data {S_TEXT} --steps {S_TEXT_HP_STEPS} "
                   f"--block {S_BLOCK} --batch {S_BATCH} --extra '{S_TEXT_PRECISION}' > {QDIR}/text_hp.txt")
         return
@@ -190,7 +197,7 @@ def small_phase(name):
                 L.append(f"{lm} --model {m} --steps {S_TEXT_STEPS} --seed {seed} {hp(m, S_LM_SIZE, S_TEXT)} "
                          f"{S_TEXT_PRECISION} --save --tag {m}_{S_LM_SIZE}_{S_TEXT}_seed{seed}")
     elif name == "vis_hp":
-        os.system(f"cd {os.path.dirname(HERE)} && python3 gpu/sweep.py emit vision --grid small --models bdh vit "
+        emit(f"gpu/sweep.py emit vision --grid small --models bdh vit "
                   f"--vsize {S_VIS_SIZE} --data {S_VIS} --epochs {S_VIS_HP_EPOCHS} > {QDIR}/vis_hp.txt")
         return
     elif name == "vis_main":
