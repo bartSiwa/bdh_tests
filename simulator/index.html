@@ -1,0 +1,517 @@
+<meta charset="utf-8">
+<title>BDH krok po kroku</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a lecture you can step through
+   IDEA the professor's blackboard: one BDH layer drawn in chalk, the live numbers written beside it
+   PICTURE the layer diagram with the active station lit, above the neuron and synapse boards
+   COLOUR board green ground, chalk white ink; yellow = beliefs x, pink = spikes y, white-hot = x·y, blue = synapses rho, mint = stream v
+   TYPE Caveat for chalk lettering + Inter for working text
+   LAYOUT laptop: controls and token tape, then board (diagram + explanation) beside the state panels; phone: one column in that order */
+:root{color-scheme:dark;--bg:#1b302b;--board:#213b35;--line:#3a5a52;--ink:#f3f0e6;--mut:#a9c0b7;--x:#ffd166;--y:#ff8fa3;--xy:#fff6d8;--rho:#7cc6ff;--v:#9be7b4;--warn:#ffb36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:18px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
+h1{font:700 clamp(34px,4.4vw,48px)/1.05 Caveat,cursive;margin:0;letter-spacing:-.01em}
+h2{font:700 26px/1.1 Caveat,cursive;margin:0 0 6px}
+.lead{color:var(--mut);max-width:72ch;margin:6px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
+.meta{color:var(--mut);font-size:13px;text-align:right}
+.ok{color:var(--v)}.bad{color:var(--warn)}
+.panel{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.ctrl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+textarea,input[type=text]{width:100%;font:15px/1.4 ui-monospace,Menlo,monospace;background:#152824;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:#2c4c44;border:1px solid #4d7268;border-radius:8px;padding:8px 12px;min-height:38px;cursor:pointer}
+button:hover{background:#365b52}button:active{transform:translateY(1px)}
+button.main{background:var(--x);color:#1b1b12;border-color:var(--x);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+label.sm{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center}
+.tape{display:flex;flex-wrap:wrap;gap:3px;margin-top:10px;max-height:150px;overflow:auto;padding:2px}
+.tk{font:15px ui-monospace,Menlo,monospace;min-width:24px;height:30px;padding:0 4px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--mut);min-height:0}
+.tk.done{color:var(--ink);background:#2a4740}
+.tk.gen{color:var(--v);border-color:#4f8a6b}
+.tk.cur{outline:2px solid var(--x);color:var(--x)}
+.tk.view{outline:2px solid var(--rho)}
+.tk.miss{text-decoration:underline wavy var(--y) 1px}
+.pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center}
+.pill{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);background:transparent;min-height:0}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill.past{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.scroll{overflow-x:auto}
+#diagram{display:block;width:100%;min-width:700px;height:auto;max-height:420px}
+#diagram text{font-family:Caveat,cursive;fill:var(--ink)}
+.st rect{fill:#1a2f2a;stroke:#5c8076;stroke-width:1.5}
+.st.on rect{stroke:var(--x);stroke-width:3;fill:#2f4a33}
+.st.done rect{stroke:#7fa598}
+.arr{stroke:#c9d6cf;stroke-width:1.6;fill:none;marker-end:url(#ah)}
+.arr.rd{stroke:var(--rho)}.arr.wr{stroke:var(--rho);stroke-dasharray:5 4}
+.explain h3{font:600 17px/1.3 Inter,sans-serif;margin:0 0 4px}
+.formula{font:17px ui-monospace,Menlo,monospace;color:var(--x);margin:4px 0 8px;overflow-wrap:anywhere}
+.explain p{margin:0 0 6px;max-width:75ch}
+.nums{color:var(--mut);font-size:14px}
+.boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bd h4{margin:0 0 4px;font:600 13px/1.3 Inter,sans-serif;color:var(--mut);display:flex;flex-direction:column;gap:1px}
+.bd h4 b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.bd canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#132520;cursor:crosshair}
+.strip canvas{width:100%;height:26px;display:block;border-radius:4px;background:#132520}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.info{font-size:14px;min-height:72px;color:var(--mut)}
+.info b{color:var(--ink)}
+.outrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px;margin:2px 0}
+.outrow .ch{font-family:ui-monospace,Menlo,monospace;color:var(--ink)}
+.bar{height:12px;border-radius:3px;background:var(--v)}
+.outrow.act .bar{background:var(--x)}
+.outrow .pv{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+#graph{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#132520}
+#graph text{font:13px Inter,sans-serif;fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.warnline{color:var(--warn);font-size:14px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mut)}
+.loading{padding:40px 0;color:var(--mut)}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.boards{grid-template-columns:repeat(2,minmax(0,1fr))}.ctrl{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.meta{text-align:left}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="band">
+  <div class="top">
+    <div>
+      <h1>BDH krok po kroku</h1>
+      <p class="lead">Prawdziwy, wytrenowany BDH liczy tutaj w przeglądarce. Każdy znak wchodzi do modelu, przechodzi przez 6 warstw i zmienia stan synaps ρ. Idź krok po kroku i patrz, co się zapala i co zostaje zapisane.</p>
+    </div>
+    <div class="meta"><div id="modelName">wczytywanie modelu…</div><div id="check"></div></div>
+  </div>
+</div>
+
+<div id="loading" class="band loading">Wczytywanie wag (ok. 4,4 MB)…</div>
+
+<div id="app" class="band" hidden>
+  <div class="panel">
+    <div class="ctrl">
+      <div>
+        <textarea id="prompt" rows="2" aria-label="Tekst wejściowy" spellcheck="false"></textarea>
+        <div class="btns" style="margin-top:6px">
+          <input type="text" id="more" placeholder="Dopisz kolejny tekst (stan zostaje)" aria-label="Dopisz tekst" style="flex:1 1 220px">
+          <button id="bAppend">Dopisz</button>
+          <button id="bReset" title="Zeruje synapsy i zaczyna od nowa z tekstem z pola powyżej">Wyczyść stan</button>
+        </div>
+      </div>
+      <div class="btns" style="max-width:430px">
+        <button class="main" id="bStep">Krok ▸</button>
+        <button id="bLayer">Warstwa ▸▸</button>
+        <button id="bToken">Znak ▸▸▸</button>
+        <button id="bAll">Cały tekst</button>
+        <button id="bGen">Generuj 40</button>
+        <button id="bAuto">Auto</button>
+        <label class="sm">tempo <input type="range" id="speed" min="1" max="40" value="6" aria-label="Tempo"></label>
+      </div>
+    </div>
+    <div class="tape" id="tape" aria-label="Znaki"></div>
+    <div class="pills" id="layers"></div>
+    <div class="pills" id="steps"></div>
+    <div id="viewNote" class="nums" hidden></div>
+  </div>
+
+  <div class="panel" style="margin-top:14px">
+    <h2>Tablica: jedna warstwa BDH</h2>
+    <div class="scroll"><svg id="diagram" viewBox="0 0 1000 330" role="img" aria-label="Schemat jednej warstwy BDH z zaznaczonym bieżącym krokiem"></svg></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="explain" id="explain"></div>
+      <div class="strip" style="margin-top:10px">
+        <h4 class="nums" style="margin:0 0 3px">strumień v (128 liczb) <span id="vInfo"></span></h4><canvas id="cv"></canvas>
+        <h4 class="nums" style="margin:8px 0 3px">dowody a (4 głowy × 128)</h4><canvas id="ca"></canvas>
+      </div>
+      <h4 class="nums" style="margin:14px 0 4px">następny znak: przewidywanie modelu</h4>
+      <div id="out"></div>
+      <div class="info panel" id="info" style="padding:10px;margin-top:12px">Najedź na neuron na którejś planszy po prawej.</div>
+      <details>
+        <summary>Co jest czym (słowniczek i nazwy w kodzie)</summary>
+        <p class="nums">Znak to bajt (0–255), więc słowo wchodzi do modelu litera po literze. <b>v</b>: wektor 128 liczb płynący między warstwami (rezyduum). <b>x</b> („przekonania”): 4096 neuronów, x = ReLU(v·Dₓ), w kodzie <code>encoder</code>. <b>ρ</b> („synapsy”): stan pamięci, w każdej warstwie macierz 4096 × 128; to ona zastępuje KV cache. <b>a</b> („dowody”): odczyt z synaps. <b>y</b> („impulsy”): y = ReLU(a·D_y), w kodzie <code>encoder_v</code>. <b>x⊙y</b>: neuron przechodzi dalej tylko, gdy jest i przekonany, i ma dowody. <b>E</b>: powrót z 4096 neuronów do 128 liczb, w kodzie <code>decoder</code>. R to obrót RoPE, który koduje pozycję znaku. Wszystkie 6 warstw ma te same wagi Dₓ, D_y, E, ale każda ma własne synapsy ρ.</p>
+      </details>
+    </div>
+
+    <div class="panel">
+      <h2>Stan modelu, <span id="where"></span></h2>
+      <div class="boards">
+        <div class="bd"><h4><span><span class="sw" style="background:var(--x)"></span>x, przekonania</span><b id="nx"></b></h4><canvas id="gx" data-k="x"></canvas></div>
+        <div class="bd"><h4><span><span class="sw" style="background:var(--y)"></span>y, impulsy</span><b id="ny"></b></h4><canvas id="gy" data-k="y"></canvas></div>
+        <div class="bd"><h4><span><span class="sw" style="background:var(--xy)"></span>x⊙y, wyjście</span><b id="nxy"></b></h4><canvas id="gxy" data-k="xy"></canvas></div>
+      </div>
+      <p class="nums" style="margin:6px 0 12px">Każda plansza to 4096 neuronów tej warstwy: 4 głowy po 1024 (32 × 32). Najedź na neuron, żeby zobaczyć szczegóły.</p>
+      <div class="two">
+        <div class="bd">
+          <h4><span><span class="sw" style="background:var(--rho)"></span>synapsy ρ: siła pamięci każdego neuronu</span><b id="nr"></b></h4>
+          <canvas id="gr" data-k="rho"></canvas>
+          <div class="btns" style="margin-top:6px"><button id="bSnap">Zapamiętaj ρ</button><label class="sm"><input type="checkbox" id="diff"> pokaż zmianę od zapamiętania</label></div>
+        </div>
+        <div class="bd">
+          <h4><span><span class="sw" style="background:var(--xy)"></span>graf synaps: 10 najaktywniejszych neuronów</span><b>krawędź i→j: σ(i,j)</b></h4>
+          <svg id="graph" role="img" aria-label="Graf połączeń między najaktywniejszymi neuronami"></svg>
+        </div>
+      </div>
+      <p class="nums" style="margin:8px 0 0">Graf to widok z pracy: σ(i,j) = Σ x(i)·y(j) po wcześniejszych znakach (reguła Hebba, „razem aktywne, razem połączone”). Kod trzyma tę samą wiedzę w skompresowanej macierzy ρ, więc graf jest odtworzony z historii aktywacji.</p>
+    </div>
+  </div>
+</div>
+
+<script src="weights.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const M = window.BDH_META, WB = window.BDH_W;
+const nh = M.nh, D = M.D, N = M.N, L = M.L, NN = nh * N, SIDE = Math.round(Math.sqrt(N));
+
+// ---------- weights (fp16 -> float32) ----------
+const P2 = new Float64Array(32); for (let e = 0; e < 32; e++) P2[e] = Math.pow(2, e - 15);
+function f16(b64) {
+  const s = atob(b64), n = s.length >> 1, o = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const h = s.charCodeAt(2 * i) | (s.charCodeAt(2 * i + 1) << 8), e = (h >> 10) & 31, f = h & 1023, sg = h & 32768 ? -1 : 1;
+    o[i] = e === 0 ? sg * f * 5.960464477539063e-8 : e === 31 ? (f ? NaN : sg * Infinity) : sg * (1 + f / 1024) * P2[e];
+  }
+  return o;
+}
+const W = {emb: f16(WB.embed), Dx: f16(WB.Dx), Dy: f16(WB.Dy), E: f16(WB.E), head: f16(WB.head)};
+const freqs = new Float64Array(N);
+for (let i = 0; i < N; i++) freqs[i] = 1 / Math.pow(65536, (Math.floor(i / 2) * 2) / N) / (2 * Math.PI);
+
+// ---------- the model, one sub-step at a time (same maths as bdh.py, recurrent form) ----------
+function ln(src, off, n, dst, doff) {
+  let mu = 0; for (let i = 0; i < n; i++) mu += src[off + i]; mu /= n;
+  let va = 0; for (let i = 0; i < n; i++) { const d = src[off + i] - mu; va += d * d; } va /= n;
+  const r = 1 / Math.sqrt(va + 1e-5); for (let i = 0; i < n; i++) dst[doff + i] = (src[off + i] - mu) * r;
+}
+function newState() { return {rho: new Float32Array(L * NN * D)}; }
+function buf() {
+  return {v: new Float64Array(D), vIn: new Float64Array(D), x: new Float32Array(NN), r: new Float32Array(NN), a: new Float64Array(nh * D),
+    y: new Float32Array(NN), xy: new Float32Array(NN), z: new Float64Array(D), cos: new Float64Array(N), sin: new Float64Array(N), logits: new Float64Array(256)};
+}
+const OPS = {
+  IN(B, S, t, l, byte) {
+    for (let i = 0; i < N; i++) { const ph = ((t * freqs[i]) % 1) * 2 * Math.PI; B.cos[i] = Math.cos(ph); B.sin[i] = Math.sin(ph); }
+    ln(W.emb, byte * D, D, B.v, 0);
+  },
+  X(B, S, t, l) {
+    B.vIn.set(B.v); const acc = new Float64Array(NN);
+    for (let h = 0; h < nh; h++) for (let d = 0; d < D; d++) {
+      const vd = B.v[d], base = (h * D + d) * N, ob = h * N; if (!vd) continue;
+      for (let i = 0; i < N; i++) acc[ob + i] += vd * W.Dx[base + i];
+    }
+    for (let k = 0; k < NN; k++) B.x[k] = acc[k] > 0 ? acc[k] : 0;
+  },
+  READ(B, S, t, l) {
+    for (let h = 0; h < nh; h++) for (let i = 0; i < N; i += 2) {
+      const k = h * N + i, a0 = B.x[k], a1 = B.x[k + 1];
+      B.r[k] = a0 * B.cos[i] - a1 * B.sin[i]; B.r[k + 1] = a1 * B.cos[i + 1] + a0 * B.sin[i + 1];
+    }
+    const acc = new Float64Array(nh * D), base = l * NN * D;
+    for (let k = 0; k < NN; k++) {
+      const rk = B.r[k]; if (!rk) continue;
+      const h = (k / N) | 0, o = base + k * D, ao = h * D;
+      for (let d = 0; d < D; d++) acc[ao + d] += rk * S.rho[o + d];
+    }
+    for (let h = 0; h < nh; h++) ln(acc, h * D, D, B.a, h * D);
+  },
+  Y(B, S, t, l) {
+    const acc = new Float64Array(NN);
+    for (let h = 0; h < nh; h++) for (let d = 0; d < D; d++) {
+      const ad = B.a[h * D + d], base = (h * D + d) * N, ob = h * N; if (!ad) continue;
+      for (let i = 0; i < N; i++) acc[ob + i] += ad * W.Dy[base + i];
+    }
+    for (let k = 0; k < NN; k++) B.y[k] = acc[k] > 0 ? acc[k] : 0;
+  },
+  XY(B) { for (let k = 0; k < NN; k++) B.xy[k] = B.x[k] * B.y[k]; },
+  V(B) {
+    const acc = new Float64Array(D);
+    for (let k = 0; k < NN; k++) { const q = B.xy[k]; if (!q) continue; const o = k * D; for (let d = 0; d < D; d++) acc[d] += q * W.E[o + d]; }
+    ln(acc, 0, D, B.z, 0); const s = new Float64Array(D); for (let d = 0; d < D; d++) s[d] = B.vIn[d] + B.z[d]; ln(s, 0, D, B.v, 0);
+  },
+  WRITE(B, S, t, l) {
+    const base = l * NN * D;
+    for (let k = 0; k < NN; k++) { const rk = B.r[k]; if (!rk) continue; const o = base + k * D; for (let d = 0; d < D; d++) S.rho[o + d] += rk * B.vIn[d]; }
+  },
+  OUT(B) {
+    for (let c = 0; c < 256; c++) { let s = 0; for (let d = 0; d < D; d++) s += B.v[d] * W.head[d * 256 + c]; B.logits[c] = s; }
+  },
+};
+// the order of sub-steps for one character
+const PLAN = [["IN", 0]];
+for (let l = 0; l < L; l++) for (const s of ["X", "READ", "Y", "XY", "V", "WRITE"]) PLAN.push([s, l]);
+PLAN.push(["OUT", L - 1]);
+
+// ---------- self-check against PyTorch ----------
+function selfCheck() {
+  const S = newState(), B = buf(), bytes = [...new TextEncoder().encode(M.test.prompt)];
+  let worst = 0;
+  bytes.forEach((b, t) => { for (const [op, l] of PLAN) OPS[op](B, S, t, l, b); M.test.logits[t].forEach((v, c) => { worst = Math.max(worst, Math.abs(v - B.logits[c])); }); });
+  return worst;
+}
+
+// ---------- UI state ----------
+const NAMES = {IN: "wejście", X: "przekonania x", READ: "odczyt ρ", Y: "impulsy y", XY: "x⊙y", V: "nowe v", WRITE: "zapis ρ", OUT: "wyjście"};
+let S = newState(), B = buf();
+let seq = [], kinds = [];        // bytes and their origin: "p" prompt, "g" generated
+let t = 0, pc = 0;               // current character and position in PLAN (pc = next sub-step to run)
+let hist = [];                   // per character: {layers:[{x,y,xs,ys,v,a}], top, pick}
+let view = null, viewLayer = null, snap = null, autoTimer = null, lastRow = null;
+
+const enc = new TextEncoder(), dec = new TextDecoder();
+const show = (b) => b === 10 ? "↵" : b === 32 ? "␣" : b < 32 || b > 126 ? "·" : String.fromCharCode(b);
+function setText(txt) { seq = [...enc.encode(txt)]; kinds = seq.map(() => "p"); }
+
+function q8(a) { let m = 0; for (const v of a) if (v > m) m = v; const o = new Uint8Array(a.length); if (m > 0) for (let i = 0; i < a.length; i++) o[i] = Math.round(255 * a[i] / m); return {q: o, m}; }
+function dq(o) { const r = new Float32Array(o.q.length), s = o.m / 255; for (let i = 0; i < r.length; i++) r[i] = o.q[i] * s; return r; }
+
+function runOne() {
+  if (t >= seq.length) return false;
+  const [op, l] = PLAN[pc];
+  OPS[op](B, S, t, l, seq[t]);
+  if (!hist[t]) hist[t] = {layers: []};
+  if (op === "WRITE") hist[t].layers[l] = {x: q8(B.x), y: q8(B.y), v: Float32Array.from(B.v), a: Float32Array.from(B.a)};
+  if (op === "OUT") {
+    const p = softmax(B.logits), top = [...p.keys()].sort((i, j) => p[j] - p[i]).slice(0, 8).map((c) => [c, p[c]]);
+    hist[t].top = top; hist[t].p = p;
+  }
+  lastRow = {op, l};
+  pc++;
+  if (pc === PLAN.length) { pc = 0; t++; }
+  return true;
+}
+function softmax(lg) { let m = -Infinity; for (const v of lg) m = Math.max(m, v); const e = lg.map((v) => Math.exp(v - m)); const s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s); }
+function runUntil(stop) { let n = 0; while (runOne()) { n++; if (stop()) break; } return n; }
+
+function generate(n) {
+  for (let g = 0; g < n; g++) {
+    runUntil(() => pc === 0);                       // finish the current character
+    const h = hist[t - 1]; if (!h || !h.p) break;
+    if (t < seq.length) continue;                    // still inside the prompt
+    const temp = 0.8, w = h.p.map((p) => Math.pow(p, 1 / temp)), s = w.reduce((a, b) => a + b, 0);
+    let r = Math.random() * s, c = 0; while (r > w[c] && c < 255) { r -= w[c]; c++; }
+    seq.push(c); kinds.push("g");
+  }
+}
+
+// ---------- drawing ----------
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = {x: css("--x"), y: css("--y"), xy: css("--xy"), rho: css("--rho"), v: css("--v")};
+function fit(cv) { const r = cv.getBoundingClientRect(), dp = window.devicePixelRatio || 1; cv.width = Math.max(1, Math.round(r.width * dp)); cv.height = Math.max(1, Math.round(r.height * dp)); return [cv.getContext("2d"), cv.width, cv.height, dp]; }
+function cellGeo(Wp) { const gap = Math.max(4, Math.round(Wp * 0.02)), cs = (Wp - gap) / (2 * SIDE); return {gap, cs}; }
+function drawGrid(cv, vals, color, mark) {
+  const [g, Wp] = fit(cv), {gap, cs} = cellGeo(Wp);
+  g.clearRect(0, 0, Wp, Wp);
+  let m = 0; for (const v of vals) m = Math.max(m, Math.abs(v));
+  g.fillStyle = color;
+  for (let h = 0; h < nh; h++) {
+    const ox = (h % 2) * (SIDE * cs + gap), oy = ((h / 2) | 0) * (SIDE * cs + gap);
+    g.globalAlpha = 0.07; g.fillRect(ox, oy, SIDE * cs, SIDE * cs);
+    for (let i = 0; i < N; i++) {
+      const v = vals[h * N + i]; if (!v || !m) continue;
+      g.globalAlpha = Math.min(1, 0.18 + 0.82 * Math.abs(v) / m);
+      g.fillRect(ox + (i % SIDE) * cs, oy + ((i / SIDE) | 0) * cs, Math.max(1, cs - 0.4), Math.max(1, cs - 0.4));
+    }
+  }
+  g.globalAlpha = 1;
+  if (mark) { g.strokeStyle = "#ffffff"; g.lineWidth = Math.max(1, cs * 0.3); for (const k of mark) { const h = (k / N) | 0, i = k % N; g.strokeRect((h % 2) * (SIDE * cs + gap) + (i % SIDE) * cs, ((h / 2) | 0) * (SIDE * cs + gap) + ((i / SIDE) | 0) * cs, cs, cs); } }
+  return m;
+}
+function drawStrip(cv, vals, color) {
+  const [g, Wp, Hp] = fit(cv); g.clearRect(0, 0, Wp, Hp);
+  let m = 0; for (const v of vals) m = Math.max(m, Math.abs(v)); const n = vals.length, w = Wp / n;
+  for (let i = 0; i < n; i++) { const v = vals[i]; g.fillStyle = v >= 0 ? color : COL.y; g.globalAlpha = m ? Math.min(1, Math.abs(v) / m) : 0; g.fillRect(i * w, 0, Math.max(1, w - 0.3), Hp); }
+  g.globalAlpha = 1;
+}
+function rhoNorms(l) {
+  const o = new Float32Array(NN), base = l * NN * D;
+  for (let k = 0; k < NN; k++) { let s = 0; const b = base + k * D; for (let d = 0; d < D; d++) { const v = S.rho[b + d]; s += v * v; } o[k] = Math.sqrt(s); }
+  return o;
+}
+
+// diagram: one layer as chalk stations
+const ST = [
+  {k: "IN", x: 10, y: 44, w: 150, h: 74, t1: "znak → v", t2: "osadzenie, LN"},
+  {k: "X", x: 200, y: 44, w: 170, h: 74, t1: "x = ReLU(v·Dₓ)", t2: "przekonania, 4096"},
+  {k: "READ", x: 410, y: 44, w: 170, h: 74, t1: "a = LN(R x · ρ)", t2: "dowody z pamięci"},
+  {k: "Y", x: 620, y: 44, w: 170, h: 74, t1: "y = ReLU(a·D_y)", t2: "impulsy, 4096"},
+  {k: "XY", x: 830, y: 44, w: 160, h: 74, t1: "x ⊙ y", t2: "bramka"},
+  {k: "V", x: 690, y: 160, w: 300, h: 74, t1: "v ← LN(v + LN(x⊙y·E))", t2: "z powrotem do 128 liczb"},
+  {k: "WRITE", x: 200, y: 246, w: 300, h: 74, t1: "ρ += R x · vᵀ", t2: "zapis Hebba do synaps"},
+  {k: "OUT", x: 760, y: 256, w: 230, h: 64, t1: "p = softmax(v·W)", t2: "po 6. warstwie: następny znak"},
+];
+function drawDiagram(cur) {
+  const idx = PLAN.findIndex(([o, l]) => o === cur.op && l === cur.l);
+  const s = ST.map((b) => {
+    const pos = PLAN.findIndex(([o, l]) => o === b.k && (l === cur.l || o === "IN" || o === "OUT"));
+    const cls = b.k === cur.op ? "st on" : pos >= 0 && pos < idx ? "st done" : "st";
+    return `<g class="${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10"/><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 - 2}" text-anchor="middle" font-size="25">${b.t1}</text><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 22}" text-anchor="middle" font-size="19" style="fill:var(--mut)">${b.t2}</text></g>`;
+  }).join("");
+  const a = (d, c = "") => `<path class="arr ${c}" d="${d}"/>`;
+  $("diagram").innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c9d6cf"/></marker></defs>
+  <rect x="380" y="150" width="240" height="84" rx="12" fill="#17302b" stroke="var(--rho)" stroke-width="2"/>
+  <text x="500" y="186" text-anchor="middle" font-size="27" style="fill:var(--rho)">synapsy ρ</text>
+  <text x="500" y="214" text-anchor="middle" font-size="19" style="fill:var(--mut)">4096 × 128, pamięć tej warstwy</text>
+  ${a("M160 81H198")}${a("M370 81H408")}${a("M580 81H618")}${a("M790 81H828")}${a("M910 118V158")}
+  ${a("M495 150V120", "rd")}${a("M285 118V244", "wr")}${a("M440 246V236", "wr")}
+  ${a("M875 234V254")}
+  <path class="arr" d="M700 160 V130 H85 V121" stroke-dasharray="2 5"/>
+  <text x="18" y="166" font-size="21" style="fill:var(--mut)">v → następna warstwa</text>
+  <text x="18" y="190" font-size="21" style="fill:var(--mut)">× 6: te same wagi, własne ρ</text>
+  <text x="294" y="168" font-size="19" style="fill:var(--rho)">zapis: R x</text><text x="294" y="190" font-size="19" style="fill:var(--rho)">i v z wejścia</text>
+  <text x="506" y="146" font-size="19" style="fill:var(--rho)">odczyt</text>
+  <text x="12" y="26" font-size="24" style="fill:var(--x)">warstwa ${cur.l + 1} z ${L}</text>${s}`;
+}
+
+const EXPL = {
+  IN: ["Znak wchodzi do modelu", "v = LN(osadzenie[bajt])", "Model czyta tekst bajt po bajcie. Znak zamienia się w 128 liczb (osadzenie), znormalizowanych. To jest wektor v, który popłynie przez 6 warstw. Synapsy ρ nie zmieniają się w tym kroku."],
+  X: ["Przekonania: które neurony pasują do v", "x = ReLU(v · Dₓ)", "128 liczb v jest rozkładane na 4096 neuronów. ReLU zeruje ujemne, więc zapala się tylko część neuronów. To x: dodatnie, rzadkie „przekonania” modelu o bieżącym znaku w kontekście."],
+  READ: ["Odczyt z synaps: co pamięć mówi o tych neuronach", "a = LN( R(x) · ρ )", "Aktywne neurony x pytają synapsy ρ. W ρ jest zsumowane wszystko, co ta warstwa zapisała przy wcześniejszych znakach, więc a to „dowody” z kontekstu. R to obrót RoPE: synapsy zapisane dawno i niedawno brzmią inaczej. To uwaga liniowa bez softmaxu."],
+  Y: ["Impulsy: dowody przełożone na neurony", "y = ReLU(a · D_y)", "Dowody a (po 128 liczb na głowę) wracają do przestrzeni 4096 neuronów. Po ReLU zostają dodatnie impulsy y."],
+  XY: ["Bramka: tylko neurony z przekonaniem i dowodem", "x ⊙ y", "Mnożenie element po elemencie. Neuron przechodzi dalej tylko, gdy jest jednocześnie aktywny w x i w y. Stąd bardzo rzadka aktywność: w wytrenowanym modelu zostaje kilka procent neuronów."],
+  V: ["Powrót do strumienia v", "v ← LN( v + LN(x⊙y · E) )", "Aktywne neurony są składane z powrotem do 128 liczb (macierz E) i dodawane do v (połączenie rezydualne). Tak warstwa przekazuje wynik dalej. To miejsce różni się od równania (8) w pracy, gdzie rezyduum jest w przestrzeni neuronów."],
+  WRITE: ["Zapis do synaps: uczenie w trakcie czytania", "ρ += R(x) · vᵀ", "Regułą Hebba warstwa dopisuje do pamięci parę: które neurony były aktywne (x, z obrotem pozycji R) i jaki był stan v na wejściu. Następne znaki odczytają to w kroku „odczyt ρ”. Zapis idzie po odczycie, więc znak nie czyta sam siebie. Wagi Dₓ, D_y, E się nie zmieniają, zmienia się tylko ρ."],
+  OUT: ["Wyjście: przewidywanie następnego znaku", "p = softmax(v · W)", "Po 6 warstwach v trafia do warstwy wyjściowej. Model daje rozkład prawdopodobieństwa na 256 bajtów: co będzie następnym znakiem."],
+};
+
+function render() {
+  const live = view === null;
+  const ti = live ? (pc === 0 ? t - 1 : t) : view;          // character whose state is shown
+  const cur = live ? (lastRow || {op: "IN", l: 0}) : {op: "WRITE", l: viewLayer ?? L - 1};
+  const lay = live ? cur.l : (viewLayer ?? L - 1);
+  // tape
+  $("tape").innerHTML = seq.map((b, i) => {
+    const h = hist[i - 1], miss = h && h.top && h.top[0][0] !== b && i < t + (pc ? 1 : 0);
+    const c = ["tk", i < t || (i === t && pc > 0) ? "done" : "", kinds[i] === "g" ? "gen" : "", live && i === t && pc > 0 ? "cur" : "", !live && i === view ? "view" : "", miss ? "miss" : ""].join(" ");
+    return `<button class="${c}" data-i="${i}" title="znak ${i + 1}: ${b}">${show(b)}</button>`;
+  }).join("") || '<span class="nums">Wpisz tekst powyżej.</span>';
+  // layer and step pills
+  $("layers").innerHTML = '<span class="nums">warstwa:</span>' + Array.from({length: L}, (_, l) => `<button class="pill ${l === lay ? "on" : ""}" data-l="${l}">${l + 1}</button>`).join("");
+  const steps = ["X", "READ", "Y", "XY", "V", "WRITE"];
+  $("steps").innerHTML = live ? '<span class="nums">krok:</span>' + ["IN", ...steps, "OUT"].map((s) => `<span class="pill ${s === cur.op ? "on" : ""}">${NAMES[s]}</span>`).join("") : "";
+  $("viewNote").hidden = live;
+  $("viewNote").innerHTML = live ? "" : `Oglądasz zapisany stan znaku ${view + 1} („${show(seq[view])}”) po warstwie ${lay + 1}. Synapsy ρ pokazują stan bieżący. <button id="bLive">Wróć do bieżącego</button>`;
+  $("where").textContent = ti >= 0 ? `znak ${ti + 1} „${show(seq[ti])}”, warstwa ${lay + 1}` : "przed pierwszym znakiem";
+  if (t >= 256 && live) $("where").textContent += " (dłużej niż w treningu: 256 znaków)";
+  drawDiagram(cur);
+  const e = EXPL[cur.op];
+  // vectors for the boards
+  let x, y, v, a;
+  if (live && cur.l === lay && ti === t) { x = B.x; y = B.y; v = B.v; a = B.a; }
+  else { const hl = hist[ti] && hist[ti].layers[lay]; if (hl) { x = dq(hl.x); y = dq(hl.y); v = hl.v; a = hl.a; } }
+  const zero = new Float32Array(NN);
+  const showX = live && ["IN"].includes(cur.op) ? zero : x || zero;
+  const showY = live && ["IN", "X", "READ"].includes(cur.op) ? zero : y || zero;
+  const xy = new Float32Array(NN); if (!(live && ["IN", "X", "READ", "Y"].includes(cur.op))) for (let k = 0; k < NN; k++) xy[k] = (x || zero)[k] * (y || zero)[k];
+  const cnt = (arr) => { let n = 0; for (const q of arr) if (q > 0) n++; return n; };
+  const pct = (n) => `${n} (${(100 * n / NN).toFixed(1).replace(".", ",")}%)`;
+  drawGrid($("gx"), showX, COL.x); drawGrid($("gy"), showY, COL.y); drawGrid($("gxy"), xy, COL.xy);
+  $("nx").textContent = pct(cnt(showX)); $("ny").textContent = pct(cnt(showY)); $("nxy").textContent = pct(cnt(xy));
+  // rho
+  const rn = rhoNorms(lay); let rv = rn;
+  if ($("diff").checked && snap) { rv = new Float32Array(NN); for (let k = 0; k < NN; k++) rv[k] = Math.abs(rn[k] - snap[lay][k]); }
+  let mark = null;
+  if (live && cur.op === "WRITE" && x) { const ks = [...Array(NN).keys()].filter((k) => B.r[k]).sort((i, j) => Math.abs(B.r[j]) - Math.abs(B.r[i])).slice(0, 12); mark = ks; }
+  drawGrid($("gr"), rv, COL.rho, mark);
+  let tot = 0; for (const q of rn) tot += q * q;
+  $("nr").textContent = `‖ρ‖ = ${Math.sqrt(tot).toFixed(1).replace(".", ",")}`;
+  // strips
+  drawStrip($("cv"), v || new Float64Array(D), COL.v); drawStrip($("ca"), a || new Float64Array(nh * D), COL.rho);
+  $("vInfo").textContent = live && cur.op === "V" ? "właśnie zaktualizowany" : "";
+  // explanation with live numbers
+  let nums = "";
+  if (ti >= 0) {
+    if (cur.op === "X") nums = `Zapaliło się ${pct(cnt(showX))} neuronów.`;
+    if (cur.op === "READ") nums = ti === 0 ? "To pierwszy znak: synapsy są puste, więc odczyt daje zera." : `Odczyt z pamięci ${ti} wcześniejszych znaków.`;
+    if (cur.op === "Y") nums = `Impulsy: ${pct(cnt(showY))} neuronów.`;
+    if (cur.op === "XY") nums = `Przez bramkę przeszło ${pct(cnt(xy))} neuronów.`;
+    if (cur.op === "WRITE") nums = `Zapisano ${cnt(B.r.map(Math.abs))} wierszy ρ (białe ramki: 12 najsilniejszych). Siła całej pamięci tej warstwy: ${Math.sqrt(tot).toFixed(1).replace(".", ",")}.`;
+    if (cur.op === "OUT" && hist[ti] && hist[ti].top) nums = `Najbardziej prawdopodobny następny znak: „${show(hist[ti].top[0][0])}” (${(100 * hist[ti].top[0][1]).toFixed(0)}%).`;
+  }
+  $("explain").innerHTML = live ? `<h3>${e[0]}</h3><div class="formula">${e[1]}</div><p>${e[2]}</p><p class="nums">${nums}</p>` : `<h3>Zapisany stan po warstwie ${lay + 1}</h3><p class="nums">Kliknij inną warstwę albo inny znak na taśmie.</p>`;
+  // output
+  let ho = ti >= 0 && hist[ti] && hist[ti].top, nextB = seq[ti + 1], pre = "";
+  if (!ho && ti > 0 && hist[ti - 1] && hist[ti - 1].top) { ho = hist[ti - 1].top; nextB = seq[ti]; pre = `<p class="nums" style="margin:0 0 4px">Co model przewidział po poprzednim znaku (dla tego znaku):</p>`; }
+  $("out").innerHTML = ho ? pre + ho.map(([c, p]) => `<div class="outrow ${c === nextB ? "act" : ""}"><span class="ch">${show(c)}</span><div><div class="bar" style="width:${(100 * p / ho[0][1]).toFixed(1)}%"></div></div><span class="pv">${(100 * p).toFixed(1).replace(".", ",")}%</span></div>`).join("") + (nextB !== undefined ? `<p class="nums" style="margin:4px 0 0">W tekście dalej jest „${show(nextB)}” (żółty pasek, jeśli jest w pierwszej ósemce).</p>` : "") : '<p class="nums">Pojawi się po ostatniej warstwie znaku.</p>';
+  drawGraph(ti, lay, live && ["IN", "X", "READ", "Y"].includes(cur.op) ? null : x, y);
+  $("bStep").disabled = t >= seq.length;
+}
+
+function drawGraph(ti, lay, x, y) {
+  const svg = $("graph"), Wd = svg.clientWidth || 300, H = svg.clientHeight || Wd;
+  const msg = (a, b) => `<text x="12" y="28" style="fill:var(--mut)">${a}</text><text x="12" y="48" style="fill:var(--mut)">${b}</text>`;
+  if (ti < 1) { svg.innerHTML = msg("Graf pojawi się od", "drugiego znaku."); return; }
+  if (!x || !y) { svg.innerHTML = msg("Pojawi się po kroku x⊙y,", "gdy wiadomo, kto przeszedł."); return; }
+  const act = [...Array(NN).keys()].map((k) => [k, x[k] * y[k]]).filter((p) => p[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 10).map((p) => p[0]);
+  if (act.length < 2) { svg.innerHTML = msg("Za mało aktywnych neuronów", "w tej warstwie."); return; }
+  const sig = act.map(() => act.map(() => 0));
+  for (let tau = 0; tau < ti; tau++) {
+    const h2 = hist[tau] && hist[tau].layers[lay]; if (!h2) continue; const xs = dq(h2.x), ys = dq(h2.y);
+    act.forEach((i, a) => act.forEach((j, b) => { if (a !== b) sig[a][b] += xs[i] * ys[j]; }));
+  }
+  let m = 0; sig.forEach((r) => r.forEach((v) => { m = Math.max(m, v); }));
+  const cx = Wd / 2, cy = H / 2, R = Math.min(cx, cy) - 28, pos = act.map((_, a) => [cx + R * Math.cos(2 * Math.PI * a / act.length - Math.PI / 2), cy + R * Math.sin(2 * Math.PI * a / act.length - Math.PI / 2)]);
+  let e = "";
+  sig.forEach((r, a) => r.forEach((v, b) => { if (!m || v < 0.15 * m) return; const [x1, y1] = pos[a], [x2, y2] = pos[b], k = 13 / Math.hypot(x2 - x1, y2 - y1); e += `<line x1="${x1}" y1="${y1}" x2="${x2 - (x2 - x1) * k}" y2="${y2 - (y2 - y1) * k}" stroke="var(--rho)" stroke-opacity="${(0.25 + 0.75 * v / m).toFixed(2)}" stroke-width="${(0.8 + 3.2 * v / m).toFixed(1)}" marker-end="url(#gh)"/>`; }));
+  const mx = Math.max(...act.map((k) => x[k] * y[k]));
+  const nodes = act.map((k, a) => `<g><circle cx="${pos[a][0]}" cy="${pos[a][1]}" r="${(6 + 7 * x[k] * y[k] / mx).toFixed(1)}" fill="var(--xy)"/><text x="${pos[a][0]}" y="${pos[a][1] + (pos[a][1] > cy ? 24 : -14)}" text-anchor="middle" style="paint-order:stroke;stroke:var(--board);stroke-width:4px">${k}</text></g>`).join("");
+  svg.innerHTML = `<defs><marker id="gh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--rho)"/></marker></defs>${e}${nodes}` + (m ? "" : `<text x="12" y="${H - 12}" style="fill:var(--mut)">Brak wspólnej historii.</text>`);
+}
+
+// neuron hover info
+function hover(ev) {
+  const cv = ev.currentTarget, r = cv.getBoundingClientRect(), Wp = r.width, {gap, cs} = cellGeo(Wp);
+  const px = ev.clientX - r.left, py = ev.clientY - r.top, bw = SIDE * cs;
+  const hx = px > bw + gap ? 1 : px < bw ? 0 : -1, hy = py > bw + gap ? 1 : py < bw ? 0 : -1; if (hx < 0 || hy < 0) return;
+  const col = Math.floor((px - hx * (bw + gap)) / cs), row = Math.floor((py - hy * (bw + gap)) / cs); if (col >= SIDE || row >= SIDE) return;
+  const h = hy * 2 + hx, k = h * N + row * SIDE + col, live = view === null;
+  const ti = live ? (pc === 0 ? t - 1 : t) : view, lay = live ? (lastRow || {l: 0}).l : (viewLayer ?? L - 1);
+  const hl = hist[ti] && hist[ti].layers[lay];
+  const xv = live && ti === t ? B.x[k] : hl ? dq(hl.x)[k] : 0, yv = live && ti === t ? B.y[k] : hl ? dq(hl.y)[k] : 0;
+  let s = 0; const b = lay * NN * D + k * D; for (let d = 0; d < D; d++) s += S.rho[b + d] ** 2;
+  const fires = [];
+  for (let tau = 0; tau <= Math.min(ti, hist.length - 1); tau++) { const h2 = hist[tau] && hist[tau].layers[lay]; if (!h2) continue; const v2 = dq(h2.x)[k] * dq(h2.y)[k]; if (v2 > 0) fires.push([tau, v2]); }
+  fires.sort((p, q) => q[1] - p[1]);
+  const f = (v) => v.toFixed(3).replace(".", ",");
+  $("info").innerHTML = `<b>Neuron ${k}</b> (głowa ${h + 1}, nr ${k % N} w głowie), warstwa ${lay + 1}<br>x = <b>${f(xv)}</b>, y = <b>${f(yv)}</b>, x⊙y = <b>${f(xv * yv)}</b>, ‖ρ<sub>${k}</sub>‖ = <b>${f(Math.sqrt(s))}</b><br>` +
+    (fires.length ? `Najsilniej reagował przy znakach: ${fires.slice(0, 6).map(([tau]) => `„${show(seq[tau])}” (${tau + 1})`).join(", ")}` : "Nie przeszedł bramki x⊙y przy żadnym dotychczasowym znaku.");
+}
+
+// ---------- controls ----------
+function reset(txt) { stopAuto(); S = newState(); B = buf(); setText(txt); t = 0; pc = 0; hist = []; view = null; lastRow = null; render(); }
+function act(f) { stopAuto(); view = null; f(); render(); }
+function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("bAuto").textContent = "Auto"; } }
+$("bStep").onclick = () => act(() => runOne());
+$("bLayer").onclick = () => act(() => runUntil(() => pc === 0 || PLAN[pc - 1][0] === "WRITE"));
+$("bToken").onclick = () => act(() => runUntil(() => pc === 0));
+$("bAll").onclick = () => act(() => runUntil(() => false));
+$("bGen").onclick = () => act(() => { runUntil(() => false); generate(40); runUntil(() => pc === 0); });
+$("bAuto").onclick = () => { if (autoTimer) return stopAuto(); view = null; $("bAuto").textContent = "Stop"; autoTimer = setInterval(() => { if (!runOne()) stopAuto(); render(); }, 1000 / +$("speed").value); };
+$("speed").oninput = () => { if (autoTimer) { stopAuto(); $("bAuto").click(); } };
+$("bReset").onclick = () => reset($("prompt").value);
+$("bAppend").onclick = () => { const s = $("more").value; if (!s) return; act(() => { const b = [...enc.encode(s)]; seq.push(...b); kinds.push(...b.map(() => "p")); $("more").value = ""; }); };
+$("more").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bAppend").click(); } });
+$("bSnap").onclick = () => { snap = Array.from({length: L}, (_, l) => rhoNorms(l)); $("diff").checked = true; render(); };
+$("diff").onchange = () => render();
+$("tape").onclick = (e) => { const b = e.target.closest(".tk"); if (!b) return; const i = +b.dataset.i; if (hist[i] && hist[i].layers.length) { stopAuto(); view = i; viewLayer = hist[i].layers.length - 1; render(); } };
+$("layers").onclick = (e) => { const b = e.target.closest(".pill"); if (!b || view === null) return; const l = +b.dataset.l; if (hist[view].layers[l]) { viewLayer = l; render(); } };
+document.addEventListener("click", (e) => { if (e.target.id === "bLive") { view = null; render(); } });
+for (const id of ["gx", "gy", "gxy", "gr"]) $(id).addEventListener("pointermove", hover);
+const ro = new ResizeObserver(() => render()); ro.observe($("app"));
+
+// ---------- start ----------
+setTimeout(() => {
+  $("modelName").textContent = M.name;
+  const worst = selfCheck();
+  $("check").innerHTML = worst < 1e-3 ? `<span class="ok">Zgodny z PyTorch: maks. różnica logitów ${worst.toExponential(1)}</span>` : `<span class="bad">Różnica względem PyTorch: ${worst.toExponential(1)}</span>`;
+  $("loading").hidden = true; $("app").hidden = false;
+  const start = M.test.prompt;
+  $("prompt").value = start; reset(start);
+}, 30);
+}
+</script>
