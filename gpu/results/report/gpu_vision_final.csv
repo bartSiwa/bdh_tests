@@ -1,0 +1,4 @@
+model,params_m,seeds,epochs,train_min,test_acc,test_acc_std,img_per_s
+BDH-Vision,0.79,3,100,35.5,82.99,0.67,6548
+ViT,0.81,3,100,8.8,83.16,0.32,65837
+ViT (czas BDH),0.81,1,474,42.3,85.35,,57534

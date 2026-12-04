@@ -460,6 +460,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     <div class="col">
       <p>Ta zabawka pokazuje tylko kroki 3 i 4: zapis i odczyt synaps. Każde słowo zapala na stałe 4 z 48 neuronów. Przy każdym słowie model dopisuje synapsy od neuronów poprzedniego słowa do neuronów bieżącego. Potem czyta synapsy wychodzące z neuronów bieżącego słowa i sprawdza, które słowo dostaje najwięcej poparcia jako następne. Nie ma tu żadnego treningu: cała „wiedza” o tym tekście siedzi w macierzy σ.</p>
       <p class="small muted">Kliknij dowolne słowo w tekście, żeby przeskoczyć do chwili, w której model właśnie je przeczytał.</p>
+      <p class="small"><b>Pełna symulacja prawdziwego modelu:</b> osobna strona <a href="https://claude.ai/artifact/DXrXNPcFsmZE1MpRpC9Cgh">„BDH krok po kroku”</a> uruchamia w przeglądarce wytrenowany BDH (TinyStories) i pokazuje znak po znaku, warstwa po warstwie, wszystkie stany: v, x, odczyt z synaps, y, x⊙y i zapis do ρ.</p>
       <p class="small muted">Neurony słów są tu przydzielane losowo, funkcją skrótu, a nie wyuczone. Dlatego część neuronów należy do kilku słów naraz (najedź na neuron, żeby to zobaczyć). Takie wspólne neurony mieszają skojarzenia i dają słabsze, fałszywe podpowiedzi obok właściwej.</p>
     </div>
 
@@ -582,6 +583,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
         <b>Co wyszło w naszym porównaniu</b>
         <p class="small">Przy ~1,6 mln parametrów na Tiny Shakespeare BDH osiągnął przy tej samej liczbie tokenów stratę 1,56, a GPT-2 2,18. Przy tym samym czasie obliczeń GPT-2 doszedł do 1,61, czyli praktycznie remis. Krok treningu BDH był 4,5× wolniejszy, a generacja ok. 4,6× wolniejsza przy krótkim kontekście, bo gęsty sprzęt nie korzysta z rzadkości.</p>
         <p class="small">Na obrazach (Fashion-MNIST, ok. 0,8 mln parametrów, 10 epok) BDH-Vision osiągnął 90,0% trafności, a ViT 86,7%. Trening BDH-Vision trwał jednak 6× dłużej.</p>
+        <p class="small"><b>Na GPU, dokładniej</b> (3 ziarna, hiperparametry dobrane osobno dla każdego modelu): na TinyStories BDH ma 0,870 bita na bajt, GPT-2 0,941, a GPT-2 trenowany tyle samo czasu co BDH (6× więcej kroków) 0,914. BDH wygrywa więc i na token, i na czas. Zastrzeżenie: learning rate GPT-2 dobrano na krótkim treningu; sprawdzenie mniejszych wartości trwa. Na CIFAR-10 (100 epok) jest remis: BDH-Vision 83,0%, ViT 83,2%. Przewaga z Fashion-MNIST się nie potwierdziła, a przy tym samym czasie ViT wygrywa (85,4%).</p>
       </div>
     </div>
   </section>
@@ -705,6 +707,19 @@ x = self.ln(x + y)</pre>
         </tbody>
       </table></div>
       <p class="callout small"><b>Wynik.</b> Wersja z równania (8) <b>trenuje się</b>, więc nie jest prawdą, że „bez przeniesienia nie działa”. Jest jednak wyraźnie gorsza: o ok. 0,11 nata straty. To dużo więcej niż rozrzut między ziarnami (0,004), więc to nie przypadek. Przyczynę widać w statystykach. W równaniu (8) x tylko się dodaje i nigdy nie maleje, bo ReLU obejmuje sam przyrost. Z warstwy na warstwę aktywnych neuronów przybywa (do 58%), a norma x rośnie czterokrotnie. Model traci rzadkość, którą BDH miał mieć. W kodzie x jest liczony od nowa w każdej warstwie ze znormalizowanego v, więc rzadkość (ok. 30% x, ok. 8% y) i skala zostają stałe. Na długim kontekście obie wersje psują się tak samo, bo obie nie mają zanikania U ani treningu na długich sekwencjach. Zastrzeżenie: to mały model i krótki trening, a hiperparametry dobierano pod <code>bdh.py</code>.</p>
+      <h3 style="margin-top:1.2rem">To samo na GPU, z osobnym doborem hiperparametrów</h3>
+      <p class="small">Zarzut wobec eksperymentu na CPU: hiperparametry dobrano pod <code>bdh.py</code>, więc wersja z pracy mogła być po prostu źle ustawiona. Dlatego na GPU (TinyStories, 10 000 kroków, 3 ziarna) każdy wariant dostał własny dobór learning rate i weight decay. Dla Eq. (8) wyniki były równie dobre w całym zakresie lr od 0,004 do 0,016, więc to nie jest kwestia ustawień.</p>
+      <div class="tbl"><table class="diff">
+        <thead><tr><th></th><th>Kod (<code>bdh.py</code>)</th><th>Praca, Eq. (8)</th></tr></thead>
+        <tbody>
+          <tr><th>Bity na bajt, test (3 ziarna)</th><td>0,870 ± 0,002</td><td>1,030 ± 0,005</td></tr>
+          <tr><th>Najlepszy learning rate</th><td>0,002</td><td>0,004 (płasko do 0,016)</td></tr>
+          <tr><th>Aktywne neurony x, warstwy 1→6</th><td>19% → 28%</td><td>15% → 52%</td></tr>
+          <tr><th>Aktywne x⊙y, warstwy 1→6</th><td>1,7% → 5,4%</td><td>1,2% → 14,4%</td></tr>
+          <tr><th>Norma ‖x‖, warstwy 1→6</th><td>30 → 21</td><td>42 → 136</td></tr>
+        </tbody>
+      </table></div>
+      <p class="callout small"><b>Wynik się potwierdza i jest wyraźniejszy.</b> Różnica wynosi 0,16 bita na bajt (ok. 0,11 nata, tyle samo co na CPU), ponad 30 razy więcej niż rozrzut między ziarnami. Wersja z pracy przegrywa nawet z GPT-2 (0,941). Mechanizm jest ten sam: x tylko się sumuje, więc z warstwy na warstwę neuronów przybywa, a norma rośnie. Kod BDH kończy z ok. 5% aktywnych neuronów, czyli dokładnie tyle, ile podaje praca. Przeniesienie rezyduum i LayerNorm do 128-wymiarowego v nie jest więc kosmetyką: to ono utrzymuje rzadkość.</p>
     </div>
 
     <div class="col" id="praca-kod">
@@ -756,8 +771,8 @@ x = self.ln(x + y)</pre>
     <div class="callout">
       <b>Co z tego wynika dla naszych wyników</b>
       <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
-        <li>Brak ALiBi i brak treningu z BPTT tłumaczą, dlaczego BDH w naszym teście tracił jakość na tekście dłuższym niż 256 bajtów. To słabość publicznego kodu, a nie architektury opisanej w pracy.</li>
-        <li>Wpływ pierwszej różnicy, czyli tego, gdzie stoi rezyduum, sprawdza nasz osobny eksperyment: BDH z równania (8) obok <code>bdh.py</code>, po dwa ziarna losowe. Wynik: wersja z pracy trenuje się, ale jest gorsza o ok. 0,11 nata i traci rzadkość z warstwy na warstwę (<a href="#eq8-wynik">szczegóły wyżej</a>).</li>
+        <li>Brak ALiBi i brak treningu z BPTT tłumaczą, dlaczego BDH w naszym teście tracił jakość na tekście dłuższym niż 256 bajtów. To słabość publicznego kodu, a nie architektury opisanej w pracy. Na GPU (TinyStories) wygląda to tak samo: w zakresie 128–256 bajtów strata wynosi 0,67 bita na bajt, a za granicą treningu skacze do 2,2 (256–512) i 4,2 (512–1024).</li>
+        <li>Wpływ pierwszej różnicy, czyli tego, gdzie stoi rezyduum, sprawdza nasz osobny eksperyment: BDH z równania (8) obok <code>bdh.py</code>, po dwa ziarna losowe. Wynik: wersja z pracy trenuje się, ale jest gorsza o ok. 0,11 nata i traci rzadkość z warstwy na warstwę; na GPU, z osobnym doborem hiperparametrów, tak samo (<a href="#eq8-wynik">szczegóły wyżej</a>).</li>
       </ul>
     </div>
   </section>

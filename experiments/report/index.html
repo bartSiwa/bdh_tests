@@ -38,9 +38,48 @@
 <div class="bx" data-read lang="pl">
   <header id="intro" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
     <h1>BDH kontra Transformery</h1>
-    <p class="lead">Przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
+    <p class="lead">Na GPU, z hiperparametrami dobranymi osobno dla każdego modelu i 3 ziarnami, BDH ma na TinyStories <span class="num" data-draw="g-bdh" data-source="gpu_text_final" data-field="test_bpb" data-where="model=BDH">—</span> bita na bajt wobec <span class="num" data-draw="g-gpt" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2">—</span> dla GPT-2, a GPT-2 trenowany tyle samo czasu co BDH dochodzi tylko do <span class="num" data-draw="g-gpteq" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2 (czas BDH)">—</span>. Na CIFAR-10 jest remis: BDH-Vision <span class="num" data-draw="g-vbdh" data-source="gpu_vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>%, ViT <span class="num" data-draw="g-vvit" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT">—</span>%, a ViT z tym samym czasem co BDH-Vision ma <span class="num" data-draw="g-vviteq" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT (czas BDH)">—</span>%.</p>
+    <p class="muted">Niżej, w sekcjach o CPU: krótsze treningi z jednym ziarnem.</p>
+    <p class="lead" style="font-size:var(--cds-font-size-body)">Na CPU, przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
     <p class="muted">Modele o równej liczbie parametrów, trenowane od zera na tym samym CPU (4 rdzenie, bf16), jedno ziarno losowe. Kod BDH: github.com/pathwaycom/bdh. Praca: Kosowski i in., arXiv:2509.26507.</p>
   </header>
+
+  <section id="gpu">
+    <h2>GPU: dłuższy trening, 3 ziarna, dobrane hiperparametry</h2>
+    <p>Serwer GMUM, karty RTX 2080 Ti. Tekst: TinyStories czytane bajt po bajcie, 10 000 kroków po 32 × 256 bajtów (82 mln bajtów). Obrazy: CIFAR-10, 100 epok. Każdy model dostał własny dobór learning rate i weight decay na zbiorze walidacyjnym. Wszystkie modele mają ok. 1,6 mln (tekst) i 0,8 mln (obrazy) parametrów. Strata w bitach na bajt, im mniej, tym lepiej.</p>
+    <div class="grid2">
+      <div class="card" id="gpu-tok-card"><h3>BDH prowadzi na każdym etapie treningu, przy tej samej liczbie bajtów</h3>
+        <div class="chart" data-draw="gpu-tok" data-source="gpu_text_curves"></div>
+        <p class="muted">Strata walidacyjna, średnia z 3 ziaren. Oś X: miliony przeczytanych bajtów.</p></div>
+      <div class="card" id="gpu-time-card"><h3>Także przy tym samym czasie treningu</h3>
+        <div class="chart" data-draw="gpu-time" data-source="gpu_text_curves"></div>
+        <p class="muted">Oś X: minuty treningu. GPT-2 (czas BDH) to 59 tys. kroków zamiast 10 tys. Jego learning rate dobrano na 2000 kroków; sprawdzenie mniejszych wartości przy długim treningu trwa.</p></div>
+    </div>
+    <div class="card" id="gpu-text-table"><h3>Tekst: wyniki końcowe (zbiór testowy, 3 ziarna)</h3>
+      <div class="tbl"><table data-source="gpu_text_final" data-row-key="model">
+        <thead><tr><th data-field="model">Model</th><th data-field="params_m">Parametry, mln</th><th data-field="steps">Kroki</th><th data-field="train_min">Trening, min</th><th data-field="ktok_per_s">Tys. bajtów / s</th><th data-field="lr">lr</th><th data-field="test_bpb">Bity / bajt</th><th data-field="test_bpb_std">± odch.</th></tr></thead>
+        <tbody data-draw="gpu-text-table"></tbody></table></div></div>
+    <div class="grid2">
+      <div class="card" id="gpu-layers-card"><h3>Równanie (8) traci rzadkość z każdą warstwą</h3>
+        <div class="chart" data-draw="gpu-layers" data-source="gpu_text_layers"></div>
+        <p class="muted">Odsetek neuronów aktywnych w x⊙y. Kod BDH kończy na ok. 5%, tyle co w pracy; wariant z równania (8) dochodzi do 14%, a norma x rośnie ponad 3 razy.</p></div>
+      <div class="card" id="gpu-long-card"><h3>Za długością treningu (256 bajtów) BDH się psuje</h3>
+        <div class="chart" data-draw="gpu-long" data-source="gpu_text_longctx"></div>
+        <p class="muted">Strata według pozycji w tekście, w bitach na bajt. Publiczny kod nie tłumi starych synaps, więc dalszy kontekst staje się szumem.</p></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="gpu-vep-card"><h3>CIFAR-10: BDH-Vision uczy się szybciej, ViT go dogania</h3>
+        <div class="chart" data-draw="gpu-vep" data-source="gpu_vision_curves"></div>
+        <p class="muted">Trafność testowa po każdej epoce, średnia z 3 ziaren.</p></div>
+      <div class="card" id="gpu-vtime-card"><h3>Przy tym samym czasie wygrywa ViT</h3>
+        <div class="chart" data-draw="gpu-vtime" data-source="gpu_vision_curves"></div>
+        <p class="muted">Oś X: minuty treningu. ViT (czas BDH): 474 epoki, jedno ziarno.</p></div>
+    </div>
+    <div class="card" id="gpu-vision-table"><h3>Obrazy: wyniki końcowe (CIFAR-10, zbiór testowy)</h3>
+      <div class="tbl"><table data-source="gpu_vision_final" data-row-key="model">
+        <thead><tr><th data-field="model">Model</th><th data-field="params_m">Parametry, mln</th><th data-field="epochs">Epoki</th><th data-field="train_min">Trening, min</th><th data-field="img_per_s">Obrazy / s</th><th data-field="test_acc">Trafność, %</th><th data-field="test_acc_std">± odch.</th></tr></thead>
+        <tbody data-draw="gpu-vision-table"></tbody></table></div></div>
+  </section>
 
   <section id="what">
     <h2>Czym jest BDH</h2>
@@ -153,7 +192,7 @@
 
 <script>
 (function () {
-  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)'];
+  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)', 'BDH Eq. (8)', 'ViT (czas BDH)'];
   const color = (s) => dash.colors[Math.max(0, ORDER.indexOf(s)) % dash.colors.length];
   window.bdhColor = color;
   const fmt = d3.format(',');
@@ -286,6 +325,49 @@
     const r = d.data.find((r) => r[k] === v);
     el.textContent = r && r[field] != null && r[field] !== '' ? window.bdhNumPL(+r[field], dec) + (suffix || '') : '—';
   };
+  dash.draw('g-bdh', one('gpu_text_final', 'model=BDH', 'test_bpb', 3));
+  dash.draw('g-gpt', one('gpu_text_final', 'model=GPT-2', 'test_bpb', 3));
+  dash.draw('g-gpteq', one('gpu_text_final', 'model=GPT-2 (czas BDH)', 'test_bpb', 3));
+  dash.draw('g-vbdh', one('gpu_vision_final', 'model=BDH-Vision', 'test_acc', 1));
+  dash.draw('g-vvit', one('gpu_vision_final', 'model=ViT', 'test_acc', 1));
+  dash.draw('g-vviteq', one('gpu_vision_final', 'model=ViT (czas BDH)', 'test_acc', 1));
+  dash.draw('gpu-tok', (el) => {
+    const d = dash.data('gpu_text_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'mtokens', 'val_bpb').filter((s) => s.name !== 'GPT-2 (czas BDH)'), {aria: 'Strata walidacyjna w bitach na bajt w funkcji przeczytanych bajtów: BDH, GPT-2, BDH Eq. (8)', xname: 'Mln bajtów', yname: 'Bity / bajt', xfmt: (v) => window.bdhNumPL(v, 0)});
+  });
+  dash.draw('gpu-time', (el) => {
+    const d = dash.data('gpu_text_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'train_min', 'val_bpb').filter((s) => s.name !== 'BDH Eq. (8)'), {aria: 'Strata walidacyjna w funkcji minut treningu: BDH, GPT-2 i GPT-2 trenowany tyle samo czasu', xname: 'Minuty', yname: 'Bity / bajt'});
+  });
+  dash.draw('gpu-layers', (el) => {
+    const d = dash.data('gpu_text_layers'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.map((r) => ({cat: r.layer, grp: r.model, v: +r.xy_active_pct}));
+    window.bdhBars(el, rows, [...new Set(rows.map((r) => r.cat))], ['BDH', 'BDH Eq. (8)'], {aria: 'Odsetek aktywnych neuronów x·y w każdej warstwie: BDH i BDH Eq. (8)', yfmt: (v) => v + '%', vfmt: (v) => window.bdhNumPL(v, 1) + '%', catfmt: (c) => 'w. ' + c, catname: 'Warstwa', vname: 'Aktywne x·y'});
+  });
+  dash.draw('gpu-long', (el) => {
+    const d = dash.data('gpu_text_longctx'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.map((r) => ({cat: r.positions, grp: r.model, v: +r.loss_bpb}));
+    window.bdhBars(el, rows, [...new Set(rows.map((r) => r.cat))], ['BDH', 'BDH Eq. (8)'], {aria: 'Strata według pozycji w tekście, trening na 256 bajtach', yfmt: (v) => window.bdhNumPL(v, 0), vfmt: (v) => window.bdhNumPL(v, 2), catname: 'Pozycje', vname: 'Bity / bajt'});
+  });
+  dash.draw('gpu-vep', (el) => {
+    const d = dash.data('gpu_vision_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data.filter((r) => r.model !== 'ViT (czas BDH)'), 'model', 'epoch', 'test_acc'), {aria: 'Trafność testowa po każdej epoce: BDH-Vision i ViT na CIFAR-10', xname: 'Epoka', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 0)});
+  });
+  dash.draw('gpu-vtime', (el) => {
+    const d = dash.data('gpu_vision_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'train_min', 'test_acc'), {aria: 'Trafność testowa w funkcji minut treningu: BDH-Vision, ViT i ViT trenowany tyle samo czasu', xname: 'Minuty', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 0)});
+  });
+  const gtable = (name, src, cols, best, bestCol, lower) => dash.draw(name, (tb) => {
+    const d = dash.data(src); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = cols.length; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    const b = (lower ? d3.min : d3.max)(d.data, (r) => +r[best]);
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      cols.forEach(([f, dec], i) => { const c = tr.insertCell(); const v = r[f]; c.textContent = dec == null ? v : (v === '' ? '—' : window.bdhNumPL(+v, dec)); if (i === bestCol && +r[best] === b) c.className = 'good'; });
+    });
+  });
+  gtable('gpu-text-table', 'gpu_text_final', [['model'], ['params_m', 2], ['steps', 0], ['train_min', 1], ['ktok_per_s', 0], ['lr'], ['test_bpb', 3], ['test_bpb_std', 3]], 'test_bpb', 6, true);
+  gtable('gpu-vision-table', 'gpu_vision_final', [['model'], ['params_m', 2], ['epochs', 0], ['train_min', 1], ['img_per_s', 0], ['test_acc', 1], ['test_acc_std', 1]], 'test_acc', 5, false);
   dash.draw('v-bdh', one('lang_final', 'model=BDH', 'val_loss', 3));
   dash.draw('v-gpt', one('lang_final', 'model=GPT-2', 'val_loss', 3));
   dash.draw('v-gpteq', one('lang_final', 'model=GPT-2 (czas BDH)', 'val_loss', 3));
