@@ -2,20 +2,20 @@
 <title>BDH krok po kroku</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday: a lecture you can step through
    IDEA the professor's blackboard: one BDH layer drawn in chalk, the live numbers written beside it
    PICTURE the layer diagram with the active station lit, above the neuron and synapse boards
    COLOUR board green ground, chalk white ink; yellow = beliefs x, pink = spikes y, white-hot = x·y, blue = synapses rho, mint = stream v
-   TYPE Caveat for chalk lettering + Inter for working text
+   TYPE Inter throughout
    LAYOUT laptop: controls and token tape, then board (diagram + explanation) beside the state panels; phone: one column in that order */
 :root{color-scheme:dark;--bg:#1b302b;--board:#213b35;--line:#3a5a52;--ink:#f3f0e6;--mut:#a9c0b7;--x:#ffd166;--y:#ff8fa3;--xy:#fff6d8;--rho:#7cc6ff;--v:#9be7b4;--warn:#ffb36b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:18px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
-h1{font:700 clamp(34px,4.4vw,48px)/1.05 Caveat,cursive;margin:0;letter-spacing:-.01em}
-h2{font:700 26px/1.1 Caveat,cursive;margin:0 0 6px}
+h1{font:700 clamp(30px,3.6vw,40px)/1.1 Inter,system-ui,sans-serif;margin:0;letter-spacing:-.02em}
+h2{font:600 19px/1.25 Inter,system-ui,sans-serif;margin:0 0 8px}
 .lead{color:var(--mut);max-width:72ch;margin:6px 0 0}
 .top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
 .meta{color:var(--mut);font-size:13px;text-align:right}
@@ -43,7 +43,7 @@ label.sm{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center
 .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;margin-top:14px}
 .scroll{overflow-x:auto}
 #diagram{display:block;width:100%;min-width:700px;height:auto;max-height:420px}
-#diagram text{font-family:Caveat,cursive;fill:var(--ink)}
+#diagram text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
 .st rect{fill:#1a2f2a;stroke:#5c8076;stroke-width:1.5}
 .st.on rect{stroke:var(--x);stroke-width:3;fill:#2f4a33}
 .st.done rect{stroke:#7fa598}
@@ -350,22 +350,22 @@ function drawDiagram(cur) {
   const s = ST.map((b) => {
     const pos = PLAN.findIndex(([o, l]) => o === b.k && (l === cur.l || o === "IN" || o === "OUT"));
     const cls = b.k === cur.op ? "st on" : pos >= 0 && pos < idx ? "st done" : "st";
-    return `<g class="${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10"/><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 - 2}" text-anchor="middle" font-size="25">${b.t1}</text><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 22}" text-anchor="middle" font-size="19" style="fill:var(--mut)">${b.t2}</text></g>`;
+    return `<g class="${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10"/><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 - 2}" text-anchor="middle" font-size="19" font-weight="600">${b.t1}</text><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 20}" text-anchor="middle" font-size="15" style="fill:var(--mut)">${b.t2}</text></g>`;
   }).join("");
   const a = (d, c = "") => `<path class="arr ${c}" d="${d}"/>`;
   $("diagram").innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c9d6cf"/></marker></defs>
   <rect x="380" y="150" width="240" height="84" rx="12" fill="#17302b" stroke="var(--rho)" stroke-width="2"/>
-  <text x="500" y="186" text-anchor="middle" font-size="27" style="fill:var(--rho)">synapsy ρ</text>
-  <text x="500" y="214" text-anchor="middle" font-size="19" style="fill:var(--mut)">4096 × 128, pamięć tej warstwy</text>
+  <text x="500" y="186" text-anchor="middle" font-size="21" font-weight="600" style="fill:var(--rho)">synapsy ρ</text>
+  <text x="500" y="214" text-anchor="middle" font-size="15" style="fill:var(--mut)">4096 × 128, pamięć tej warstwy</text>
   ${a("M160 81H198")}${a("M370 81H408")}${a("M580 81H618")}${a("M790 81H828")}${a("M910 118V158")}
   ${a("M495 150V120", "rd")}${a("M285 118V244", "wr")}${a("M440 246V236", "wr")}
   ${a("M875 234V254")}
   <path class="arr" d="M700 160 V130 H85 V121" stroke-dasharray="2 5"/>
-  <text x="18" y="166" font-size="21" style="fill:var(--mut)">v → następna warstwa</text>
-  <text x="18" y="190" font-size="21" style="fill:var(--mut)">× 6: te same wagi, własne ρ</text>
-  <text x="294" y="168" font-size="19" style="fill:var(--rho)">zapis: R x</text><text x="294" y="190" font-size="19" style="fill:var(--rho)">i v z wejścia</text>
-  <text x="506" y="146" font-size="19" style="fill:var(--rho)">odczyt</text>
-  <text x="12" y="26" font-size="24" style="fill:var(--x)">warstwa ${cur.l + 1} z ${L}</text>${s}`;
+  <text x="18" y="166" font-size="16" style="fill:var(--mut)">v → następna warstwa</text>
+  <text x="18" y="190" font-size="16" style="fill:var(--mut)">× 6: te same wagi, własne ρ</text>
+  <text x="294" y="168" font-size="15" style="fill:var(--rho)">zapis:</text><text x="294" y="190" font-size="15" style="fill:var(--rho)">R x i v</text>
+  <text x="506" y="146" font-size="15" style="fill:var(--rho)">odczyt</text>
+  <text x="12" y="26" font-size="18" font-weight="600" style="fill:var(--x)">warstwa ${cur.l + 1} z ${L}</text>${s}`;
 }
 
 const EXPL = {
