@@ -1,0 +1,189 @@
+{
+ "args": {
+  "model": "vit",
+  "size": "xs",
+  "data": "cifar10",
+  "epochs": 20,
+  "batch": 256,
+  "lr": 0.001,
+  "wd": 0.05,
+  "dropout": 0.1,
+  "warmup_epochs": 5,
+  "label_smoothing": 0.1,
+  "mixup": 0.0,
+  "patch": 4,
+  "holdout": 5000,
+  "hp": null,
+  "seed": 1,
+  "max_minutes": 0,
+  "ckpt_layers": false,
+  "compile": false,
+  "save": false,
+  "precision": "auto",
+  "ckpt_every_min": 10,
+  "tag": "vit_xs_cifar10_lr0.001_wd0.05_do0.1",
+  "out": "hp_vision",
+  "root": "/shared/sets/datasets"
+ },
+ "params": 809354,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "d93e4af",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "n_train": 45000,
+ "eval_set": "val (holdout)",
+ "curve": [
+  {
+   "epoch": 1,
+   "train_loss": 2.0331943035125732,
+   "eval_acc": 0.353,
+   "eval_loss": 1.7425593376159667,
+   "train_time_s": 5.461102724075317
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8095589876174927,
+   "eval_acc": 0.449,
+   "eval_loss": 1.5236956119537353,
+   "train_time_s": 10.020782232284546
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.6539955139160156,
+   "eval_acc": 0.5292,
+   "eval_loss": 1.3339502811431885,
+   "train_time_s": 14.559125900268555
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.5622532367706299,
+   "eval_acc": 0.5308,
+   "eval_loss": 1.3044985055923461,
+   "train_time_s": 19.11039137840271
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.5042344331741333,
+   "eval_acc": 0.573,
+   "eval_loss": 1.1953957557678223,
+   "train_time_s": 23.685874700546265
+  },
+  {
+   "epoch": 6,
+   "train_loss": 1.4608198404312134,
+   "eval_acc": 0.596,
+   "eval_loss": 1.1622381925582885,
+   "train_time_s": 28.289295434951782
+  },
+  {
+   "epoch": 7,
+   "train_loss": 1.4133878946304321,
+   "eval_acc": 0.6126,
+   "eval_loss": 1.0967984676361084,
+   "train_time_s": 32.81842064857483
+  },
+  {
+   "epoch": 8,
+   "train_loss": 1.363784670829773,
+   "eval_acc": 0.6414,
+   "eval_loss": 1.0427059888839723,
+   "train_time_s": 37.26242470741272
+  },
+  {
+   "epoch": 9,
+   "train_loss": 1.3250527381896973,
+   "eval_acc": 0.6526,
+   "eval_loss": 1.0208682298660279,
+   "train_time_s": 41.77746558189392
+  },
+  {
+   "epoch": 10,
+   "train_loss": 1.279982328414917,
+   "eval_acc": 0.6676,
+   "eval_loss": 0.9587000489234925,
+   "train_time_s": 46.278032064437866
+  },
+  {
+   "epoch": 11,
+   "train_loss": 1.2459577322006226,
+   "eval_acc": 0.701,
+   "eval_loss": 0.9074346899986268,
+   "train_time_s": 50.81516456604004
+  },
+  {
+   "epoch": 12,
+   "train_loss": 1.2042101621627808,
+   "eval_acc": 0.683,
+   "eval_loss": 0.9183988213539124,
+   "train_time_s": 55.351051330566406
+  },
+  {
+   "epoch": 13,
+   "train_loss": 1.169621229171753,
+   "eval_acc": 0.706,
+   "eval_loss": 0.852779746055603,
+   "train_time_s": 59.79363679885864
+  },
+  {
+   "epoch": 14,
+   "train_loss": 1.1298420429229736,
+   "eval_acc": 0.7254,
+   "eval_loss": 0.8176940441131592,
+   "train_time_s": 64.23558974266052
+  },
+  {
+   "epoch": 15,
+   "train_loss": 1.099866271018982,
+   "eval_acc": 0.7334,
+   "eval_loss": 0.7927176833152771,
+   "train_time_s": 68.87153625488281
+  },
+  {
+   "epoch": 16,
+   "train_loss": 1.0690218210220337,
+   "eval_acc": 0.7432,
+   "eval_loss": 0.7689204096794129,
+   "train_time_s": 73.60807681083679
+  },
+  {
+   "epoch": 17,
+   "train_loss": 1.0418305397033691,
+   "eval_acc": 0.7506,
+   "eval_loss": 0.7431469321250915,
+   "train_time_s": 78.3527283668518
+  },
+  {
+   "epoch": 18,
+   "train_loss": 1.0216732025146484,
+   "eval_acc": 0.7548,
+   "eval_loss": 0.734529185295105,
+   "train_time_s": 83.1077721118927
+  },
+  {
+   "epoch": 19,
+   "train_loss": 1.003574252128601,
+   "eval_acc": 0.759,
+   "eval_loss": 0.7269676804542542,
+   "train_time_s": 87.83078622817993
+  },
+  {
+   "epoch": 20,
+   "train_loss": 1.0015467405319214,
+   "eval_acc": 0.7596,
+   "eval_loss": 0.7259997248649597,
+   "train_time_s": 92.58818483352661
+  }
+ ],
+ "amp_dtype": "torch.float16",
+ "skipped_steps": 0,
+ "epochs_done": 20,
+ "train_time_s": 92.58818483352661,
+ "wall_s": 94.17697024345398,
+ "final_val_acc": 0.7596,
+ "final_eval_loss": 0.7259997248649597,
+ "peak_mem_gb": 0.5300407409667969,
+ "infer_img_per_s": 83132.89596257903
+}

@@ -1,0 +1,4 @@
+model,size,data,variant,params_m,seeds,diverged,val_bpb,val_bpb_std,test_bpb,test_bpb_std,steps,train_hours,ktok_per_s,peak_mem_gb,lr,wd,dropout
+bdh,xs,tinystories,main,1.64,3,0,0.8636,0.0022,0.8695,0.002,10000,0.5654,40.7262,4.8237,0.002,0.1,0.1
+bdh_eq8,xs,tinystories,main,1.64,3,0,1.0242,0.0051,1.0302,0.0052,10000,0.5936,38.674,5.4249,0.004,0.1,0.1
+gpt2,xs,tinystories,main,1.65,3,0,0.9343,0.0048,0.9407,0.0043,10000,0.0952,239.5895,0.5922,0.008,0.1,0.1

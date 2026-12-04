@@ -1,0 +1,126 @@
+{
+ "args": {
+  "model": "bdh",
+  "size": "xs",
+  "data": "tinystories",
+  "steps": 300,
+  "batch": 32,
+  "micro_batch": 0,
+  "block": 256,
+  "lr": 0.001,
+  "wd": 0.1,
+  "dropout": 0.1,
+  "beta2": 0.95,
+  "warmup": 0.02,
+  "clip": 1.0,
+  "seed": 1,
+  "hp": null,
+  "eval_every": 100,
+  "eval_batches": 20,
+  "final_eval_batches": 20,
+  "max_minutes": 0,
+  "ckpt_layers": false,
+  "compile": false,
+  "long_ctx": 4,
+  "save": false,
+  "precision": "fp32",
+  "ckpt_every_min": 10,
+  "tag": "text_bdh_fp32",
+  "out": "smoke"
+ },
+ "params": 1638400,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "742cda2",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "curve": [
+  {
+   "step": 0,
+   "tokens": 0,
+   "train_time_s": 0.0,
+   "val": 5.498412251472473,
+   "train": null
+  },
+  {
+   "step": 100,
+   "tokens": 819200,
+   "train_time_s": 21.14076256752014,
+   "val": 1.8995880603790283,
+   "train": 2.7463283848762514
+  },
+  {
+   "step": 200,
+   "tokens": 1638400,
+   "train_time_s": 43.08778667449951,
+   "val": 1.3405610084533692,
+   "train": 1.5635853803157806
+  },
+  {
+   "step": 300,
+   "tokens": 2457600,
+   "train_time_s": 65.41637063026428,
+   "val": 1.214728879928589,
+   "train": 1.2828635668754578
+  }
+ ],
+ "amp_dtype": "None",
+ "skipped_steps": 0,
+ "nonfinite_losses": 0,
+ "steps_done": 300,
+ "diverged": false,
+ "train_time_s": 65.41637063026428,
+ "wall_s": 71.82270812988281,
+ "tokens_per_s": 37568.57765604951,
+ "peak_mem_gb": 4.823677062988281,
+ "final_val": 1.214728879928589,
+ "final_test": 1.2221290171146393,
+ "final_val_bpb": 1.7524833310975803,
+ "final_test_bpb": 1.7631594723177932,
+ "sparsity": [
+  {
+   "x_active": 0.3463587760925293,
+   "y_active": 0.4682185649871826,
+   "xy_active": 0.13577604293823242,
+   "x_norm": 11.007429122924805
+  },
+  {
+   "x_active": 0.35283803939819336,
+   "y_active": 0.4518568515777588,
+   "xy_active": 0.12322211265563965,
+   "x_norm": 13.997416496276855
+  },
+  {
+   "x_active": 0.36524081230163574,
+   "y_active": 0.4557301998138428,
+   "xy_active": 0.12952756881713867,
+   "x_norm": 13.163553237915039
+  },
+  {
+   "x_active": 0.3691525459289551,
+   "y_active": 0.46691036224365234,
+   "xy_active": 0.13583922386169434,
+   "x_norm": 11.631933212280273
+  },
+  {
+   "x_active": 0.37165284156799316,
+   "y_active": 0.4701094627380371,
+   "xy_active": 0.14356088638305664,
+   "x_norm": 9.856773376464844
+  },
+  {
+   "x_active": 0.3764832019805908,
+   "y_active": 0.45400476455688477,
+   "xy_active": 0.15144920349121094,
+   "x_norm": 8.13557243347168
+  }
+ ],
+ "long_context": {
+  "0-128": 1.2603449821472168,
+  "128-256": 1.1154991388320923,
+  "256-512": 1.5053600072860718,
+  "512-1024": 2.1268436908721924
+ }
+}

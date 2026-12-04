@@ -1,0 +1,4 @@
+model,size,data,variant,params_m,seeds,epochs,test_acc,test_acc_std,train_min,img_per_s,peak_mem_gb,xy_active_mean
+bdh,xs,cifar10,main,0.79,3,100,82.9867,0.6653,35.4829,6548.0274,4.1613,0.0663
+vit,xs,cifar10,eqtime,0.81,1,474,85.35,,42.2957,57533.7715,0.5587,
+vit,xs,cifar10,main,0.81,3,100,83.1567,0.3163,8.773,65836.7586,0.5587,

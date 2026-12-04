@@ -1,0 +1,1 @@
+{"lr": 0.004, "wd": 0.1, "dropout": 0.1, "note": "plateau 0.004-0.016; 0.004 chosen as the safer value"}

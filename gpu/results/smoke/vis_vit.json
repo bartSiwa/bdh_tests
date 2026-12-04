@@ -1,0 +1,63 @@
+{
+ "args": {
+  "model": "vit",
+  "size": "xs",
+  "data": "cifar10",
+  "epochs": 2,
+  "batch": 256,
+  "lr": 0.001,
+  "wd": 0.05,
+  "dropout": 0.1,
+  "warmup_epochs": 5,
+  "label_smoothing": 0.1,
+  "mixup": 0.0,
+  "patch": 4,
+  "holdout": 0,
+  "hp": null,
+  "seed": 1,
+  "max_minutes": 0,
+  "ckpt_layers": false,
+  "compile": false,
+  "save": false,
+  "precision": "auto",
+  "ckpt_every_min": 10,
+  "tag": "vis_vit",
+  "out": "smoke",
+  "root": "/shared/sets/datasets"
+ },
+ "params": 809354,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "742cda2",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "n_train": 50000,
+ "eval_set": "test",
+ "curve": [
+  {
+   "epoch": 1,
+   "train_loss": 2.021117687225342,
+   "eval_acc": 0.3716,
+   "eval_loss": 1.7020081996917724,
+   "train_time_s": 6.076431512832642
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7893342971801758,
+   "eval_acc": 0.4308,
+   "eval_loss": 1.56325421333313,
+   "train_time_s": 11.15864372253418
+  }
+ ],
+ "amp_dtype": "torch.float16",
+ "skipped_steps": 0,
+ "epochs_done": 2,
+ "train_time_s": 11.15864372253418,
+ "wall_s": 11.639456033706665,
+ "final_test_acc": 0.4308,
+ "final_eval_loss": 1.56325421333313,
+ "peak_mem_gb": 0.5586633682250977,
+ "infer_img_per_s": 83162.89546107053
+}

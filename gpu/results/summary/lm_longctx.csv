@@ -1,0 +1,9 @@
+model,size,data,positions,loss
+bdh_eq8,xs,tinystories,0-128,0.9306
+bdh_eq8,xs,tinystories,128-256,0.488
+bdh_eq8,xs,tinystories,256-512,2.9174
+bdh_eq8,xs,tinystories,512-1024,3.1129
+bdh,xs,tinystories,0-128,0.7091
+bdh,xs,tinystories,128-256,0.4648
+bdh,xs,tinystories,256-512,1.5035
+bdh,xs,tinystories,512-1024,2.9355

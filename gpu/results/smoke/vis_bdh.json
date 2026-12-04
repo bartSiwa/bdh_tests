@@ -1,0 +1,85 @@
+{
+ "args": {
+  "model": "bdh",
+  "size": "xs",
+  "data": "cifar10",
+  "epochs": 2,
+  "batch": 256,
+  "lr": 0.001,
+  "wd": 0.05,
+  "dropout": 0.1,
+  "warmup_epochs": 5,
+  "label_smoothing": 0.1,
+  "mixup": 0.0,
+  "patch": 4,
+  "holdout": 0,
+  "hp": null,
+  "seed": 1,
+  "max_minutes": 0,
+  "ckpt_layers": false,
+  "compile": false,
+  "save": false,
+  "precision": "auto",
+  "ckpt_every_min": 10,
+  "tag": "vis_bdh",
+  "out": "smoke",
+  "root": "/shared/sets/datasets"
+ },
+ "params": 793994,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "742cda2",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "n_train": 50000,
+ "eval_set": "test",
+ "curve": [
+  {
+   "epoch": 1,
+   "train_loss": 2.0052685737609863,
+   "eval_acc": 0.3463,
+   "eval_loss": 1.7587388277053833,
+   "train_time_s": 23.02878165245056
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.771358609199524,
+   "eval_acc": 0.4538,
+   "eval_loss": 1.5124067068099976,
+   "train_time_s": 46.0067982673645
+  }
+ ],
+ "amp_dtype": "torch.float16",
+ "skipped_steps": 0,
+ "epochs_done": 2,
+ "train_time_s": 46.0067982673645,
+ "wall_s": 49.72204256057739,
+ "final_test_acc": 0.4538,
+ "final_eval_loss": 1.5124067068099976,
+ "peak_mem_gb": 4.161325931549072,
+ "infer_img_per_s": 5885.957661785446,
+ "sparsity": [
+  {
+   "x_active": 0.44404497742652893,
+   "y_active": 0.49814027547836304,
+   "xy_active": 0.19015952944755554
+  },
+  {
+   "x_active": 0.4180319905281067,
+   "y_active": 0.4920791983604431,
+   "xy_active": 0.19605495035648346
+  },
+  {
+   "x_active": 0.42266830801963806,
+   "y_active": 0.48270320892333984,
+   "xy_active": 0.19963359832763672
+  },
+  {
+   "x_active": 0.4310743510723114,
+   "y_active": 0.48067328333854675,
+   "xy_active": 0.20318561792373657
+  }
+ ]
+}

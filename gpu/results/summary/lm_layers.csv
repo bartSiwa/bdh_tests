@@ -1,0 +1,13 @@
+model,size,data,layer,x_active,y_active,xy_active,x_norm
+bdh_eq8,xs,tinystories,1,0.1496,0.227,0.0125,42.2229
+bdh_eq8,xs,tinystories,2,0.2595,0.2113,0.0292,63.4446
+bdh_eq8,xs,tinystories,3,0.3373,0.2189,0.0479,83.2417
+bdh_eq8,xs,tinystories,4,0.3967,0.2311,0.0659,102.1172
+bdh_eq8,xs,tinystories,5,0.4545,0.2736,0.097,119.555
+bdh_eq8,xs,tinystories,6,0.515,0.3386,0.1441,135.5236
+bdh,xs,tinystories,1,0.1914,0.2344,0.0174,29.806
+bdh,xs,tinystories,2,0.2201,0.2129,0.022,28.7142
+bdh,xs,tinystories,3,0.2499,0.2316,0.0322,24.8087
+bdh,xs,tinystories,4,0.2667,0.2522,0.0409,22.8135
+bdh,xs,tinystories,5,0.2729,0.2731,0.0477,21.8076
+bdh,xs,tinystories,6,0.2792,0.292,0.0543,21.1256
