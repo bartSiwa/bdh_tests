@@ -9,6 +9,7 @@ CURRENT PLAN = the small study (2 x RTX 2080 Ti, partition student), run with gp
   vis_main    best setting per model, 100 epochs, 3 seeds                                    (6 jobs)
   vis_eqtime  ViT trained as long (in time) as BDH-Vision                                    (1 job)
   text_eqtime GPT-2 trained as long (in time) as BDH, 3 seeds                                 (3 jobs)
+  text_eqtime_lr  the same with lr 2e-3 and 4e-3 (lr was tuned on 2000 steps), seed 1         (2 jobs)
   usage: python gpu/plan.py text_hp && bash gpu/slurm/submit.sh gpu/queues/text_hp.txt
          python gpu/sweep.py pick lm --size xs --data tinystories     (after text_hp, before text_main)
          python gpu/sweep.py pick vision --vsize xs --data cifar10    (after vis_hp, before vis_main)
@@ -170,7 +171,7 @@ S_TEXT_PRECISION = "--precision fp32"
 S_TEXT_HP_STEPS, S_TEXT_STEPS = 2000, 10000
 S_VIS, S_VIS_SIZE, S_VIS_HP_EPOCHS, S_VIS_EPOCHS = "cifar10", "xs", 20, 100
 S_SEEDS = [1, 2, 3]
-SMALL = ("smoke", "text_hp", "text_hp_ext", "text_main", "text_eqtime", "vis_hp", "vis_main", "vis_eqtime")
+SMALL = ("smoke", "text_hp", "text_hp_ext", "text_main", "text_eqtime", "text_eqtime_lr", "vis_hp", "vis_main", "vis_eqtime")
 
 
 def small_phase(name):
@@ -212,7 +213,7 @@ def small_phase(name):
             for m in ("bdh", "vit"):
                 L.append(f"{vis} --model {m} --epochs {S_VIS_EPOCHS} --seed {seed} {hp(m, S_VIS_SIZE, S_VIS)} "
                          f"--save --tag {m}_{S_VIS_SIZE}_{S_VIS}_seed{seed}")
-    elif name == "text_eqtime":
+    elif name in ("text_eqtime", "text_eqtime_lr"):
         # GPT-2 gets the mean BDH training time (3 seeds); steps = that time / GPT-2's measured time per step.
         # The cosine schedule is set for the full step count, so the run is a complete, longer training.
         bt, gs = [], []
@@ -226,9 +227,17 @@ def small_phase(name):
             gs.append(gr["train_time_s"] / gr["steps_done"])
         steps = int(sum(bt) / len(bt) / (sum(gs) / len(gs)))
         print(f"BDH trains {sum(bt) / len(bt) / 60:.1f} min; GPT-2 {sum(gs) / len(gs):.4f} s/step -> {steps} steps")
-        for seed in S_SEEDS:
-            L.append(f"{lm} --model gpt2 --steps {steps} --seed {seed} {hp('gpt2', S_LM_SIZE, S_TEXT)} "
-                     f"{S_TEXT_PRECISION} --eval_every 2000 --save --tag gpt2_{S_LM_SIZE}_{S_TEXT}_eqtime_seed{seed}")
+        if name == "text_eqtime":
+            for seed in S_SEEDS:
+                L.append(f"{lm} --model gpt2 --steps {steps} --seed {seed} {hp('gpt2', S_LM_SIZE, S_TEXT)} "
+                         f"{S_TEXT_PRECISION} --eval_every 2000 --save --tag gpt2_{S_LM_SIZE}_{S_TEXT}_eqtime_seed{seed}")
+        else:  # is the short-sweep lr (8e-3) too high for a 6x longer run? same run, smaller lr, own result folder
+            hp('gpt2', S_LM_SIZE, S_TEXT)  # exits if missing
+            g = json.load(open(os.path.join(RES, "hp_best", f"gpt2_{S_LM_SIZE}_{S_TEXT}.json")))
+            for lr in (2e-3, 4e-3):  # no --hp here: it would override --lr
+                L.append(f"{lm} --model gpt2 --steps {steps} --seed 1 --lr {lr} --wd {g['wd']} --dropout {g['dropout']} "
+                         f"{S_TEXT_PRECISION} --eval_every 2000 --out lm_eqtime_lr "
+                         f"--tag gpt2_{S_LM_SIZE}_{S_TEXT}_eqtime_lr{lr:g}_seed1")
     elif name == "vis_eqtime":
         b = os.path.join(RES, "vision", f"bdh_{S_VIS_SIZE}_{S_VIS}_seed1.json")
         v = os.path.join(RES, "vision", f"vit_{S_VIS_SIZE}_{S_VIS}_seed1.json")
