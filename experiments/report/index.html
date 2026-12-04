@@ -38,7 +38,7 @@
 <div class="bx" data-read lang="pl">
   <header id="intro" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
     <h1>BDH kontra Transformery</h1>
-    <p class="lead">Na GPU, z hiperparametrami dobranymi osobno dla każdego modelu i 3 ziarnami, BDH ma na TinyStories <span class="num" data-draw="g-bdh" data-source="gpu_text_final" data-field="test_bpb" data-where="model=BDH">—</span> bita na bajt wobec <span class="num" data-draw="g-gpt" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2">—</span> dla GPT-2, a GPT-2 trenowany tyle samo czasu co BDH dochodzi tylko do <span class="num" data-draw="g-gpteq" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2 (czas BDH)">—</span>. Na CIFAR-10 jest remis: BDH-Vision <span class="num" data-draw="g-vbdh" data-source="gpu_vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>%, ViT <span class="num" data-draw="g-vvit" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT">—</span>%, a ViT z tym samym czasem co BDH-Vision ma <span class="num" data-draw="g-vviteq" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT (czas BDH)">—</span>%.</p>
+    <p class="lead">Na GPU, z hiperparametrami dobranymi osobno dla każdego modelu i 3 ziarnami, BDH ma na TinyStories <span class="num" data-draw="g-bdh" data-source="gpu_text_final" data-field="test_bpb" data-where="model=BDH">—</span> bita na bajt wobec <span class="num" data-draw="g-gpt" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2">—</span> dla GPT-2, a GPT-2 trenowany tyle samo czasu co BDH, nawet z najlepszym sprawdzonym learning rate, dochodzi do <span class="num" data-draw="g-gpteq" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2 (czas BDH; lr 2·10⁻³)">—</span>. Na CIFAR-10 jest remis: BDH-Vision <span class="num" data-draw="g-vbdh" data-source="gpu_vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>%, ViT <span class="num" data-draw="g-vvit" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT">—</span>%, a ViT z tym samym czasem co BDH-Vision ma <span class="num" data-draw="g-vviteq" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT (czas BDH)">—</span>%.</p>
     <p class="muted">Niżej, w sekcjach o CPU: krótsze treningi z jednym ziarnem.</p>
     <p class="lead" style="font-size:var(--cds-font-size-body)">Na CPU, przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
     <p class="muted">Modele o równej liczbie parametrów, trenowane od zera na tym samym CPU (4 rdzenie, bf16), jedno ziarno losowe. Kod BDH: github.com/pathwaycom/bdh. Praca: Kosowski i in., arXiv:2509.26507.</p>
@@ -53,7 +53,7 @@
         <p class="muted">Strata walidacyjna, średnia z 3 ziaren. Oś X: miliony przeczytanych bajtów.</p></div>
       <div class="card" id="gpu-time-card"><h3>Także przy tym samym czasie treningu</h3>
         <div class="chart" data-draw="gpu-time" data-source="gpu_text_curves"></div>
-        <p class="muted">Oś X: minuty treningu. GPT-2 (czas BDH) to 59 tys. kroków zamiast 10 tys. Jego learning rate dobrano na 2000 kroków; sprawdzenie mniejszych wartości przy długim treningu trwa.</p></div>
+        <p class="muted">Oś X: minuty treningu. GPT-2 (czas BDH) to 59 tys. kroków zamiast 10 tys. Learning rate 0,008 dobrano na 2000 kroków; przy długim treningu lepsze jest 2·10⁻³ (jedno ziarno), ale i ono przegrywa z BDH o ok. 0,02 bita na bajt. 4·10⁻³ daje to samo co 2·10⁻³ (w tabeli).</p></div>
     </div>
     <div class="card" id="gpu-text-table"><h3>Tekst: wyniki końcowe (zbiór testowy, 3 ziarna)</h3>
       <div class="tbl"><table data-source="gpu_text_final" data-row-key="model">
@@ -192,7 +192,7 @@
 
 <script>
 (function () {
-  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)', 'BDH Eq. (8)', 'ViT (czas BDH)'];
+  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)', 'BDH Eq. (8)', 'ViT (czas BDH)', 'GPT-2 (czas BDH; lr 2·10⁻³)', 'GPT-2 (czas BDH; lr 4·10⁻³)'];
   const color = (s) => dash.colors[Math.max(0, ORDER.indexOf(s)) % dash.colors.length];
   window.bdhColor = color;
   const fmt = d3.format(',');
@@ -327,7 +327,7 @@
   };
   dash.draw('g-bdh', one('gpu_text_final', 'model=BDH', 'test_bpb', 3));
   dash.draw('g-gpt', one('gpu_text_final', 'model=GPT-2', 'test_bpb', 3));
-  dash.draw('g-gpteq', one('gpu_text_final', 'model=GPT-2 (czas BDH)', 'test_bpb', 3));
+  dash.draw('g-gpteq', one('gpu_text_final', 'model=GPT-2 (czas BDH; lr 2·10⁻³)', 'test_bpb', 3));
   dash.draw('g-vbdh', one('gpu_vision_final', 'model=BDH-Vision', 'test_acc', 1));
   dash.draw('g-vvit', one('gpu_vision_final', 'model=ViT', 'test_acc', 1));
   dash.draw('g-vviteq', one('gpu_vision_final', 'model=ViT (czas BDH)', 'test_acc', 1));
@@ -337,7 +337,7 @@
   });
   dash.draw('gpu-time', (el) => {
     const d = dash.data('gpu_text_curves'); if (!window.bdhStatus(el, d)) return;
-    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'train_min', 'val_bpb').filter((s) => s.name !== 'BDH Eq. (8)'), {aria: 'Strata walidacyjna w funkcji minut treningu: BDH, GPT-2 i GPT-2 trenowany tyle samo czasu', xname: 'Minuty', yname: 'Bity / bajt'});
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'train_min', 'val_bpb').filter((s) => s.name !== 'BDH Eq. (8)' && !s.name.includes('lr 4')), {aria: 'Strata walidacyjna w funkcji minut treningu: BDH, GPT-2 i GPT-2 trenowany tyle samo czasu z dwoma learning rate', xname: 'Minuty', yname: 'Bity / bajt'});
   });
   dash.draw('gpu-layers', (el) => {
     const d = dash.data('gpu_text_layers'); if (!window.bdhStatus(el, d)) return;

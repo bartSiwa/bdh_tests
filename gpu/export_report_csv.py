@@ -32,7 +32,11 @@ runs = defaultdict(list)
 for f in sorted(glob.glob(os.path.join(RES, "lm", "*.json"))):
     r = json.load(open(f))
     runs[label_lm(os.path.basename(f), r["args"]["model"])].append(r)
-ORDER = ["BDH", "GPT-2", "GPT-2 (czas BDH)", "BDH Eq. (8)"]
+# GPT-2 at equal time with smaller learning rates (one seed each)
+for f in sorted(glob.glob(os.path.join(RES, "lm_eqtime_lr", "*.json"))):
+    r = json.load(open(f))
+    runs["GPT-2 (czas BDH; lr %d·10⁻³)" % round(r["args"]["lr"] * 1000)].append(r)
+ORDER = ["BDH", "GPT-2", "GPT-2 (czas BDH)"] + sorted(k for k in runs if "; lr" in k) + ["BDH Eq. (8)"]
 final, curves = [], []
 for lab in ORDER:
     rs = runs[lab]
