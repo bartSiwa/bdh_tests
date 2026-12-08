@@ -99,6 +99,9 @@ class ICLModel(nn.Module):
     def __init__(self, core="bdh", d=128, dropout=0.0):
         super().__init__()
         self.enc = Conv4()
+        # centre the image features before they become tokens: Conv-4 features (after ReLU) share a large common
+        # component (cosine ~0.85 between different characters), which makes dot-product attention nearly uniform
+        self.feat_bn = nn.BatchNorm1d(self.enc.out)
         self.img_proj = nn.Linear(self.enc.out, d)
         self.lab_emb = nn.Embedding(NLAB, d)
         nn.init.normal_(self.lab_emb.weight, std=0.02)
@@ -111,6 +114,9 @@ class ICLModel(nn.Module):
             self.core = GPT2RoPE(n_layer=8, d=d, nh=4, dropout=dropout)
         self.head = nn.Linear(d, NLAB)
         self.kind = core
+        # every input token normalised to the same scale (parameter-free LayerNorm, as BDH does at its input anyway):
+        # without it an image token was ~36x larger than a label token and GPT-2 could hardly read copied labels
+        self.in_ln = nn.LayerNorm(d, elementwise_affine=False, bias=False)
 
     def set_ablate(self, on):
         if self.kind == "bdh":
@@ -121,11 +127,11 @@ class ICLModel(nn.Module):
     def forward(self, imgs, lab):
         """imgs (B, T, 28, 28) with T = NK+1, lab (B, T) (the query label is ignored) -> logits (B, T, 20)"""
         B, T = lab.shape
-        fi = self.img_proj(self.enc(imgs.flatten(0, 1))).view(B, T, -1)
+        fi = self.img_proj(self.feat_bn(self.enc(imgs.flatten(0, 1)))).view(B, T, -1)
         fl = self.lab_emb(lab[:, :-1])
         seq = torch.stack([fi[:, :-1], fl], 2).flatten(1, 2)          # img, lab, img, lab, ...
         seq = torch.cat([seq, fi[:, -1:]], 1)                        # ..., query img   -> length 2T-1
-        h = self.core.forward_embeds(seq)
+        h = self.core.forward_embeds(self.in_ln(seq))
         return self.head(h[:, 0::2])                                  # predictions at image positions (B, T, 20)
 
 

@@ -48,6 +48,8 @@ p.add_argument("--full_eval", action="store_true")
 p.add_argument("--precision", default="fp32", choices=["auto", "fp32"])
 p.add_argument("--ckpt_every_min", type=float, default=10)
 p.add_argument("--save", action="store_true")
+p.add_argument("--init_encoder", default=None, help="state dict (e.g. a trained ProtoNet) whose enc.* initialises the encoder")
+p.add_argument("--freeze_encoder", action="store_true", help="keep the initialised encoder fixed")
 p.add_argument("--tag", default=None)
 p.add_argument("--out", default="icl")
 a = p.parse_args()
@@ -66,6 +68,12 @@ train_ep = Episodes(data["train"], dev, augment=True)
 val_ep = Episodes(data["val"], dev)
 test_ep = Episodes(data["test"], dev)
 model = make(a.model, a.dropout).to(dev)
+if a.init_encoder:
+    sd = torch.load(a.init_encoder, map_location="cpu")
+    model.enc.load_state_dict({k[4:]: v for k, v in sd.items() if k.startswith("enc.")})
+    if a.freeze_encoder:
+        model.enc.requires_grad_(False)
+        model.enc.eval()  # BatchNorm statistics fixed as well
 opt = make_opt(model, a.lr, a.wd)
 scaler = make_scaler(dev)
 warm = int(a.warmup * a.steps) if a.warmup < 1 else int(a.warmup)
@@ -107,6 +115,8 @@ def accuracy(ep, N, K, n_ep, seed, ablate=False, by_position=False):
                 pos_n[k] = pos_n.get(k, 0) + m.sum().item()
     model.set_ablate(False)
     model.train()
+    if a.freeze_encoder:
+        model.enc.eval()
     out = {"acc": correct / total, "episodes": total}
     if by_position:
         out["by_prior"] = {k: pos_c[k] / pos_n[k] for k in pos_n if pos_n[k]}
