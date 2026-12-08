@@ -1,0 +1,149 @@
+{
+ "args": {
+  "model": "proto",
+  "steps": 300,
+  "batch": 64,
+  "lr": 0.001,
+  "wd": 0.1,
+  "dropout": 0.0,
+  "warmup": 0.02,
+  "clip": 1.0,
+  "nmin": 2,
+  "nmax": 10,
+  "kmin": 1,
+  "kmax": 5,
+  "seed": 1,
+  "hp": null,
+  "eval_every": 100,
+  "val_episodes": 200,
+  "test_episodes": 200,
+  "full_eval": true,
+  "precision": "fp32",
+  "ckpt_every_min": 10,
+  "save": false,
+  "init_encoder": null,
+  "freeze_encoder": false,
+  "layout": "pair",
+  "tag": "proto",
+  "out": "smoke_icl"
+ },
+ "params": 111936,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "ae3bfd8",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "curve": [
+  {
+   "step": 0,
+   "val_acc": 0.6416666666666667,
+   "5w1s": 0.64,
+   "5w5s": 0.835,
+   "10w1s": 0.45,
+   "train_loss": null,
+   "train_time_s": 0.0
+  },
+  {
+   "step": 100,
+   "val_acc": 0.91,
+   "5w1s": 0.865,
+   "5w5s": 0.985,
+   "10w1s": 0.88,
+   "train_loss": 0.5888315115496516,
+   "train_time_s": 4.225983619689941
+  },
+  {
+   "step": 200,
+   "val_acc": 0.9466666666666667,
+   "5w1s": 0.925,
+   "5w5s": 0.985,
+   "10w1s": 0.93,
+   "train_loss": 0.18739243535324931,
+   "train_time_s": 7.547590732574463
+  },
+  {
+   "step": 300,
+   "val_acc": 0.9550000000000001,
+   "5w1s": 0.92,
+   "5w5s": 0.995,
+   "10w1s": 0.95,
+   "train_loss": 0.12922888940491248,
+   "train_time_s": 11.170533895492554
+  }
+ ],
+ "skipped_steps": 0,
+ "n_classes": {
+  "train": 3472,
+  "val": 96,
+  "test": 659
+ },
+ "steps_done": 300,
+ "train_time_s": 11.170533895492554,
+ "wall_s": 12.488769292831421,
+ "peak_mem_gb": 2.96883487701416,
+ "final_val_acc": 0.9468333333333333,
+ "final_val": {
+  "5w1s": 0.946,
+  "5w5s": 0.9865,
+  "10w1s": 0.908
+ },
+ "test": {
+  "5w1s": {
+   "acc": 0.91,
+   "episodes": 200
+  },
+  "5w3s": {
+   "acc": 0.99,
+   "episodes": 200
+  },
+  "5w5s": {
+   "acc": 0.965,
+   "episodes": 200
+  },
+  "10w1s": {
+   "acc": 0.83,
+   "episodes": 200
+  },
+  "10w3s": {
+   "acc": 0.935,
+   "episodes": 200
+  },
+  "10w5s": {
+   "acc": 0.955,
+   "episodes": 200
+  },
+  "15w1s": {
+   "acc": 0.79,
+   "episodes": 200
+  },
+  "15w5s": {
+   "acc": 0.945,
+   "episodes": 200
+  },
+  "20w1s": {
+   "acc": 0.8,
+   "episodes": 200
+  },
+  "20w5s": {
+   "acc": 0.93,
+   "episodes": 200
+  },
+  "5w7s": {
+   "acc": 0.995,
+   "episodes": 200
+  },
+  "5w10s": {
+   "acc": 0.98,
+   "episodes": 200,
+   "by_prior": {}
+  },
+  "20w10s": {
+   "acc": 0.96,
+   "episodes": 200,
+   "by_prior": {}
+  }
+ },
+ "ablation": null
+}

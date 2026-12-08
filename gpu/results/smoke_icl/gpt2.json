@@ -1,0 +1,172 @@
+{
+ "args": {
+  "model": "gpt2",
+  "steps": 300,
+  "batch": 64,
+  "lr": 0.001,
+  "wd": 0.1,
+  "dropout": 0.0,
+  "warmup": 0.02,
+  "clip": 1.0,
+  "nmin": 2,
+  "nmax": 10,
+  "kmin": 1,
+  "kmax": 5,
+  "seed": 1,
+  "hp": null,
+  "eval_every": 100,
+  "val_episodes": 200,
+  "test_episodes": 200,
+  "full_eval": true,
+  "precision": "fp32",
+  "ckpt_every_min": 10,
+  "save": false,
+  "init_encoder": null,
+  "freeze_encoder": false,
+  "layout": "pair",
+  "tag": "gpt2",
+  "out": "smoke_icl"
+ },
+ "params": 1711956,
+ "env": {
+  "torch": "2.6.0a0+df5bbc09d1.nv24.12",
+  "device": "cuda",
+  "git": "ae3bfd8",
+  "host": "szarancza",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "curve": [
+  {
+   "step": 0,
+   "val_acc": 0.051666666666666666,
+   "5w1s": 0.05,
+   "5w5s": 0.045,
+   "10w1s": 0.06,
+   "train_loss": null,
+   "train_time_s": 0.0
+  },
+  {
+   "step": 100,
+   "val_acc": 0.25833333333333336,
+   "5w1s": 0.34,
+   "5w5s": 0.285,
+   "10w1s": 0.15,
+   "train_loss": 2.5272016024589536,
+   "train_time_s": 7.281175136566162
+  },
+  {
+   "step": 200,
+   "val_acc": 0.4716666666666667,
+   "5w1s": 0.525,
+   "5w5s": 0.555,
+   "10w1s": 0.335,
+   "train_loss": 1.5617388200759887,
+   "train_time_s": 13.37027645111084
+  },
+  {
+   "step": 300,
+   "val_acc": 0.52,
+   "5w1s": 0.595,
+   "5w5s": 0.6,
+   "10w1s": 0.365,
+   "train_loss": 1.1958126160502434,
+   "train_time_s": 19.612083196640015
+  }
+ ],
+ "skipped_steps": 0,
+ "n_classes": {
+  "train": 3472,
+  "val": 96,
+  "test": 659
+ },
+ "steps_done": 300,
+ "train_time_s": 19.612083196640015,
+ "wall_s": 21.479125499725342,
+ "peak_mem_gb": 2.992732048034668,
+ "final_val_acc": 0.527,
+ "final_val": {
+  "5w1s": 0.5885,
+  "5w5s": 0.6125,
+  "10w1s": 0.38
+ },
+ "test": {
+  "5w1s": {
+   "acc": 0.545,
+   "episodes": 200
+  },
+  "5w3s": {
+   "acc": 0.555,
+   "episodes": 200
+  },
+  "5w5s": {
+   "acc": 0.55,
+   "episodes": 200
+  },
+  "10w1s": {
+   "acc": 0.315,
+   "episodes": 200
+  },
+  "10w3s": {
+   "acc": 0.35,
+   "episodes": 200
+  },
+  "10w5s": {
+   "acc": 0.315,
+   "episodes": 200
+  },
+  "15w1s": {
+   "acc": 0.205,
+   "episodes": 200
+  },
+  "15w5s": {
+   "acc": 0.2,
+   "episodes": 200
+  },
+  "20w1s": {
+   "acc": 0.235,
+   "episodes": 200
+  },
+  "20w5s": {
+   "acc": 0.14,
+   "episodes": 200
+  },
+  "5w7s": {
+   "acc": 0.545,
+   "episodes": 200
+  },
+  "5w10s": {
+   "acc": 0.55,
+   "episodes": 200,
+   "by_prior": {
+    "1": 0.407,
+    "2": 0.483,
+    "3": 0.504,
+    "4": 0.501,
+    "5": 0.503,
+    "6": 0.533,
+    "7": 0.53,
+    "8": 0.534,
+    "9": 0.509
+   }
+  },
+  "20w10s": {
+   "acc": 0.15,
+   "episodes": 200,
+   "by_prior": {
+    "1": 0.13325,
+    "2": 0.16625,
+    "3": 0.166,
+    "4": 0.15375,
+    "5": 0.13825,
+    "6": 0.1305,
+    "7": 0.13025,
+    "8": 0.12825,
+    "9": 0.136
+   }
+  }
+ },
+ "ablation": {
+  "5w1s": 0.0475,
+  "5w5s": 0.0495
+ }
+}
