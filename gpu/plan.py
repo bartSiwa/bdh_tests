@@ -14,6 +14,13 @@ CURRENT PLAN = the small study (2 x RTX 2080 Ti, partition student), run with gp
          python gpu/sweep.py pick lm --size xs --data tinystories     (after text_hp, before text_main)
          python gpu/sweep.py pick vision --vsize xs --data cifar10    (after vis_hp, before vis_main)
 
+ICL on Omniglot (gpu/train_icl.py, gpu/icl_data.py), BDH vs GPT-2 with RoPE vs ProtoNet:
+  icl_smoke   3 short jobs: data, speed, memory, the whole evaluation                     (qos quick, 01:00:00)
+  icl_hp      lr in {5e-4, 1e-3, 2e-3, 4e-3} x 3 models, 5000 steps, weight decay 0.1      (12 jobs)
+              then: python3 gpu/sweep.py pick icl
+  icl_main    3 models x 3 seeds, 30000 steps, full test grid, ablation, weights saved     (9 jobs)
+  estimate_icl  projected hours from icl_smoke
+
 The larger phases below (sizes s/m, several corpora, grokking) are kept for later.
 
 usage: python gpu/plan.py PHASE          then: bash gpu/run_queue.sh gpu/queues/PHASE.txt
@@ -251,6 +258,53 @@ def small_phase(name):
         fh.write("\n".join(L) + "\n")
 
 
+# ---------------- ICL on Omniglot ----------------
+ICL_MODELS = ["bdh", "gpt2", "proto"]
+ICL_LRS = [5e-4, 1e-3, 2e-3, 4e-3]
+ICL_HP_STEPS, ICL_STEPS, ICL_SEEDS = 5000, 30000, [1, 2, 3]
+ICL = ("icl_smoke", "icl_hp", "icl_main")
+
+
+def icl_phase(name):
+    L, t = [], "python gpu/train_icl.py"
+    if name == "icl_smoke":
+        for m in ICL_MODELS:
+            L.append(f"{t} --model {m} --steps 300 --eval_every 100 --val_episodes 200 --test_episodes 200 "
+                     f"--full_eval --out smoke_icl --tag {m}")
+    elif name == "icl_hp":
+        for m in ICL_MODELS:
+            for lr in ICL_LRS:
+                L.append(f"{t} --model {m} --steps {ICL_HP_STEPS} --lr {lr} --wd 0.1 --out hp_icl --tag {m}_lr{lr:g}")
+    elif name == "icl_main":
+        for seed in ICL_SEEDS:
+            for m in ICL_MODELS:
+                f = os.path.join(RES, "hp_best", f"icl_{m}.json")
+                if not os.path.exists(f):
+                    sys.exit(f"missing {f}: run icl_hp and `python3 gpu/sweep.py pick icl` first")
+                L.append(f"{t} --model {m} --steps {ICL_STEPS} --seed {seed} --hp gpu/results/hp_best/icl_{m}.json "
+                         f"--full_eval --save --tag {m}_seed{seed}")
+    with open(os.path.join(QDIR, f"{name}.txt"), "w") as fh:
+        fh.write("\n".join(L) + "\n")
+
+
+def estimate_icl():
+    r = {m: json.load(open(f)) for m in ICL_MODELS
+         for f in [os.path.join(RES, "smoke_icl", f"{m}.json")] if os.path.exists(f)}
+    if len(r) < len(ICL_MODELS):
+        sys.exit("icl_smoke results missing")
+    print("icl_smoke:")
+    for m, v in r.items():
+        print(f"  {m:6s} {v['train_time_s'] / v['steps_done']:.3f} s/step, wall {v['wall_s'] / 60:.1f} min "
+              f"(incl. evaluation), mem {v.get('peak_mem_gb', 0):.1f} GB")
+    sps = {m: v["train_time_s"] / v["steps_done"] for m, v in r.items()}
+    # evaluation: smoke uses 200 test episodes; the main runs use 5000 -> scale the measured evaluation time
+    ev = {m: max(0.0, v["wall_s"] - v["train_time_s"]) for m, v in r.items()}
+    hp = sum(sps[m] * ICL_HP_STEPS * len(ICL_LRS) for m in ICL_MODELS)
+    main = sum((sps[m] * ICL_STEPS + ev[m] * 25 * 0.6) * len(ICL_SEEDS) for m in ICL_MODELS)
+    for k, s in (("icl_hp", hp), ("icl_main", main)):
+        print(f"  {k:9s} {s / 3600:6.1f} GPU-h  ->  ~{s / 3600 / 2:5.1f} h on 2 GPUs")
+
+
 def estimate_small():
     """Hours of the small study from the smoke runs (GPU time; wall time = sum / 2 GPUs, plus queueing)."""
     r = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(RES, "smoke", "*.json"))}
@@ -310,7 +364,10 @@ if __name__ == "__main__":
         estimate()
     elif sys.argv[1] == "estimate_small":
         estimate_small()
+    elif sys.argv[1] == "estimate_icl":
+        estimate_icl()
     else:
-        small_phase(sys.argv[1]) if sys.argv[1] in SMALL else phase(sys.argv[1])
+        icl_phase(sys.argv[1]) if sys.argv[1] in ICL else small_phase(sys.argv[1]) if sys.argv[1] in SMALL \
+            else phase(sys.argv[1])
         print(open(os.path.join(QDIR, f"{sys.argv[1]}.txt")).read().count("\n"), "jobs ->",
               f"gpu/queues/{sys.argv[1]}.txt")

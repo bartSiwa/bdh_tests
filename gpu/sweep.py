@@ -64,6 +64,8 @@ def pick(a):
     rows = []
     if a.kind == "lm":
         files = glob.glob(os.path.join(RESULTS, "hp_lm", f"*_{a.size}_{a.data}_lr*.json"))
+    elif a.kind == "icl":
+        files = glob.glob(os.path.join(RESULTS, "hp_icl", "*_lr*.json"))
     else:
         files = glob.glob(os.path.join(RESULTS, "hp_vision", f"*_{a.vsize}_{a.data}_lr*.json"))
     for f in files:
@@ -78,7 +80,7 @@ def pick(a):
     if not rows:
         sys.exit("no sweep results found")
     rows.sort(key=lambda r: (r["model"], r["score"]))
-    name = f"sweep_{a.kind}_{a.size if a.kind == 'lm' else a.vsize}_{a.data}.csv"
+    name = "sweep_icl_omniglot.csv" if a.kind == "icl" else f"sweep_{a.kind}_{a.size if a.kind == 'lm' else a.vsize}_{a.data}.csv"
     with open(os.path.join(RESULTS, name), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -100,13 +102,14 @@ def pick(a):
                 best["warning"] = "best lr is at the edge of the grid; extend GRID and rerun"
                 print("  !! best lr at the edge of the grid")
             size = a.size if a.kind == "lm" else a.vsize
-            json.dump(best, open(os.path.join(RESULTS, "hp_best", f"{m}_{size}_{a.data}.json"), "w"), indent=1)
+            fn = f"icl_{m}.json" if a.kind == "icl" else f"{m}_{size}_{a.data}.json"
+            json.dump(best, open(os.path.join(RESULTS, "hp_best", fn), "w"), indent=1)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("action", choices=["emit", "pick"])
-    p.add_argument("kind", choices=["lm", "vision"])
+    p.add_argument("kind", choices=["lm", "vision", "icl"])
     p.add_argument("--models", nargs="+", default=["bdh", "bdh_eq8", "gpt2"])
     p.add_argument("--size", default="s")
     p.add_argument("--vsize", default="s")

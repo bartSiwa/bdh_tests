@@ -53,12 +53,14 @@ def _stat(model, x, y, xy):
 class BDHCode(bdh.BDH):
     use_ckpt = False
     stats = None  # set to [] to collect per-layer sparsity stats (eval only)
+    ablate_memory = False  # True: the read from the synapses rho returns zeros (ablation of in-context memory)
 
     def _layer(self, x, B, T):
         C = self.config
         nh, N = C.n_head, C.n_embd * C.mlp_internal_dim_multiplier // C.n_head
         x_sparse = F.relu(x @ self.encoder)
-        a = self.ln(attention(self.attn, x_sparse, x))
+        a = self.ln(torch.zeros_like(x).expand(B, C.n_head, T, C.n_embd) if self.ablate_memory
+                    else attention(self.attn, x_sparse, x))
         y_sparse = F.relu(a @ self.encoder_v)
         xy = x_sparse * y_sparse
         _stat(self, x_sparse, y_sparse, xy)
@@ -66,15 +68,20 @@ class BDHCode(bdh.BDH):
         y = self.ln(xy.transpose(1, 2).reshape(B, 1, T, N * nh) @ self.decoder)
         return self.ln(x + y)
 
-    def forward(self, idx, targets=None):
-        B, T = idx.size()
-        x = self.ln(self.embed(idx).unsqueeze(1))
+    def forward_embeds(self, e):
+        """The BDH layers on given input vectors e (B, T, D) instead of byte embeddings; returns (B, T, D)."""
+        B, T, _ = e.size()
+        x = self.ln(e.unsqueeze(1))
         for _ in range(self.config.n_layer):
             if self.use_ckpt and self.training:
                 x = checkpoint(self._layer, x, B, T, use_reentrant=False)
             else:
                 x = self._layer(x, B, T)
-        logits = x.view(B, T, self.config.n_embd) @ self.lm_head
+        return x.view(B, T, self.config.n_embd)
+
+    def forward(self, idx, targets=None):
+        x = self.forward_embeds(self.embed(idx))
+        logits = x @ self.lm_head
         loss = None if targets is None else F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
         return logits, loss
 
