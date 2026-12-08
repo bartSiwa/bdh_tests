@@ -75,7 +75,10 @@ def pick(a):
             score = r.get("final_val", float("inf"))  # lower is better
         else:
             score = -r.get("final_val_acc", -1.0)  # higher accuracy is better
-        rows.append({"model": ar["model"], "lr": ar["lr"], "wd": ar["wd"], "dropout": ar["dropout"],
+        key = ar["model"]
+        if a.kind == "icl" and key != "proto":
+            key = f"{key}_{ar.get('layout', 'pair')}"  # one best setting per model and token layout
+        rows.append({"model": key, "lr": ar["lr"], "wd": ar["wd"], "dropout": ar["dropout"],
                      "score": score, "diverged": r.get("diverged", False), "train_min": r["train_time_s"] / 60})
     if not rows:
         sys.exit("no sweep results found")
