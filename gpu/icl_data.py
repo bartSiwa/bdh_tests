@@ -77,7 +77,9 @@ class Episodes:
         self.x = classes.to(dev)  # (C, 20, 28, 28) uint8
         self.dev, self.augment = dev, augment
 
-    def sample(self, B, N, K, gen):
+    def sample(self, B, N, K, gen, all_queries=False):
+        """all_queries=False: one query (a random class). True: N queries, one new drawing of every class, in random
+        order, appended after the context (used by the 'fused' layout)."""
         C, dev = self.x.size(0), self.dev
         assert N <= NLAB and K + 1 <= DRAW
         cls = torch.argsort(torch.rand(B, C, device=dev, generator=gen), 1)[:, :N]           # (B, N) distinct classes
@@ -88,21 +90,26 @@ class Episodes:
         ki = torch.arange(K, device=dev).repeat(N).expand(B, -1)
         order = torch.argsort(torch.rand(B, N * K, device=dev, generator=gen), 1)
         ci, ki = ci.gather(1, order), ki.gather(1, order)
-        q = torch.randint(0, N, (B, 1), device=dev, generator=gen)                          # query class slot
-        slot = torch.cat([ci, q], 1)                                                        # (B, NK+1)
+        if all_queries:
+            q = torch.argsort(torch.rand(B, N, device=dev, generator=gen), 1)               # every class once
+        else:
+            q = torch.randint(0, N, (B, 1), device=dev, generator=gen)                      # query class slot
+        slot = torch.cat([ci, q], 1)                                                        # (B, NK+nq)
         draw_i = torch.cat([ki, torch.full_like(q, K)], 1)                                  # query: drawing K (unused)
         b = torch.arange(B, device=dev)[:, None]
         imgs = self.x[cls[b, slot], draws[b, slot, draw_i]]                                 # (B, NK+1, 28, 28)
         lab = labels[b, slot]                                                               # (B, NK+1)
         # loss on images whose class already appeared earlier in the sequence (their label is inferable) + query
-        seen = torch.zeros(B, N * K + 1, dtype=torch.bool, device=dev)
+        T = slot.size(1)
         cnt = torch.zeros(B, N, dtype=torch.long, device=dev)
-        prior = torch.zeros(B, N * K + 1, dtype=torch.long, device=dev)                     # earlier examples of class
-        for t in range(N * K + 1):
+        prior = torch.zeros(B, T, dtype=torch.long, device=dev)                             # earlier examples of class
+        for t in range(T):
             prior[:, t] = cnt[b[:, 0], slot[:, t]]
             if t < N * K:
                 cnt[b[:, 0], slot[:, t]] += 1
         seen = prior > 0
+        if all_queries:  # context tokens carry their own label in this layout: loss on the queries only
+            seen[:, :N * K] = False
         imgs = imgs.float() / 255.0
         if self.augment:
             imgs = shift(imgs, gen)

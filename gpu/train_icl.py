@@ -50,6 +50,9 @@ p.add_argument("--ckpt_every_min", type=float, default=10)
 p.add_argument("--save", action="store_true")
 p.add_argument("--init_encoder", default=None, help="state dict (e.g. a trained ProtoNet) whose enc.* initialises the encoder")
 p.add_argument("--freeze_encoder", action="store_true", help="keep the initialised encoder fixed")
+p.add_argument("--layout", default="pair", choices=["pair", "fused"],
+               help="pair: image and label are separate tokens; fused: one token per example (image+label), "
+                    "N queries per episode (ProtoNet always uses one query)")
 p.add_argument("--tag", default=None)
 p.add_argument("--out", default="icl")
 a = p.parse_args()
@@ -67,7 +70,8 @@ data = splits(load())
 train_ep = Episodes(data["train"], dev, augment=True)
 val_ep = Episodes(data["val"], dev)
 test_ep = Episodes(data["test"], dev)
-model = make(a.model, a.dropout).to(dev)
+FUSED = a.layout == "fused" and a.model != "proto"
+model = make(a.model, a.dropout, a.layout if a.model != "proto" else "pair").to(dev)
 if a.init_encoder:
     sd = torch.load(a.init_encoder, map_location="cpu")
     model.enc.load_state_dict({k[4:]: v for k, v in sd.items() if k.startswith("enc.")})
@@ -100,13 +104,14 @@ def accuracy(ep, N, K, n_ep, seed, ablate=False, by_position=False):
     correct, total, pos_c, pos_n = 0, 0, {}, {}
     while total < n_ep:
         b = min(bs, n_ep - total)
-        imgs, lab, seen, prior = ep.sample(b, N, K, gen)
+        imgs, lab, seen, prior = ep.sample(b, N, K, gen, all_queries=FUSED)
+        nq = N if FUSED else 1
         with autocast(dev):
-            logits = model(imgs, lab)
+            logits = model(imgs, lab, nq)
         pred = logits.float().argmax(-1)
-        correct += (pred[:, -1] == lab[:, -1]).sum().item()
+        correct += (pred[:, -nq:] == lab[:, -nq:]).float().mean(1).sum().item()  # per episode: share of queries right
         total += b
-        if by_position and a.model != "proto":
+        if by_position and a.model != "proto" and not FUSED:
             ok = pred == lab
             for k in range(1, K + 1):
                 m = (prior == k)
@@ -167,9 +172,9 @@ for step in range(start, a.steps + 1):
     for g in opt.param_groups:
         g["lr"] = lr_at(step, a.steps, a.lr, warm)
     with timer:
-        imgs, lab, seen, _ = train_ep.sample(a.batch, N, K, gen_ep)
+        imgs, lab, seen, _ = train_ep.sample(a.batch, N, K, gen_ep, all_queries=FUSED)
         with autocast(dev):
-            loss = loss_fn(model(imgs, lab).float(), lab, seen)
+            loss = loss_fn(model(imgs, lab, N if FUSED else 1).float(), lab, seen)
         scaler.scale(loss).backward()
         log["skipped_steps"] += opt_step(model, opt, scaler, a.clip)
     lv = loss.item()
@@ -196,8 +201,8 @@ if a.full_eval:
         model.eval()
         model.core.stats = []
         with torch.no_grad():
-            imgs, lab, _, _ = test_ep.sample(50, 5, 5, torch.Generator(device=dev).manual_seed(7))
-            model(imgs, lab)
+            imgs, lab, _, _ = test_ep.sample(50, 5, 5, torch.Generator(device=dev).manual_seed(7), all_queries=FUSED)
+            model(imgs, lab, 5 if FUSED else 1)
         log["sparsity"] = model.core.stats
         model.core.stats = None
 save_json(log, a.out, f"{a.tag}.json")

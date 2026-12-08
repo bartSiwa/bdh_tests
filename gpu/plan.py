@@ -16,6 +16,7 @@ CURRENT PLAN = the small study (2 x RTX 2080 Ti, partition student), run with gp
 
 ICL on Omniglot (gpu/train_icl.py, gpu/icl_data.py), BDH vs GPT-2 with RoPE vs ProtoNet:
   icl_smoke   3 short jobs: data, speed, memory, the whole evaluation                     (qos quick, 01:00:00)
+  icl_probe   does ICL emerge, and how fast: BDH and GPT-2, layouts pair and fused, 6000 steps (4 jobs)
   icl_hp      lr in {5e-4, 1e-3, 2e-3, 4e-3} x 3 models, 5000 steps, weight decay 0.1      (12 jobs)
               then: python3 gpu/sweep.py pick icl
   icl_main    3 models x 3 seeds, 30000 steps, full test grid, ablation, weights saved     (9 jobs)
@@ -262,7 +263,8 @@ def small_phase(name):
 ICL_MODELS = ["bdh", "gpt2", "proto"]
 ICL_LRS = [5e-4, 1e-3, 2e-3, 4e-3]
 ICL_HP_STEPS, ICL_STEPS, ICL_SEEDS = 5000, 30000, [1, 2, 3]
-ICL = ("icl_smoke", "icl_hp", "icl_main")
+ICL = ("icl_smoke", "icl_probe", "icl_hp", "icl_main")
+ICL_LAYOUT = "pair"  # set after icl_probe
 
 
 def icl_phase(name):
@@ -271,17 +273,24 @@ def icl_phase(name):
         for m in ICL_MODELS:
             L.append(f"{t} --model {m} --steps 300 --eval_every 100 --val_episodes 200 --test_episodes 200 "
                      f"--full_eval --out smoke_icl --tag {m}")
+    elif name == "icl_probe":
+        for layout in ("pair", "fused"):
+            for m in ("bdh", "gpt2"):
+                L.append(f"{t} --model {m} --layout {layout} --steps 6000 --lr 1e-3 --eval_every 250 --val_episodes 300 "
+                         f"--out probe_icl --tag {m}_{layout}")
     elif name == "icl_hp":
         for m in ICL_MODELS:
             for lr in ICL_LRS:
-                L.append(f"{t} --model {m} --steps {ICL_HP_STEPS} --lr {lr} --wd 0.1 --out hp_icl --tag {m}_lr{lr:g}")
+                L.append(f"{t} --model {m} --layout {ICL_LAYOUT} --steps {ICL_HP_STEPS} --lr {lr} --wd 0.1 --out hp_icl "
+                         f"--tag {m}_lr{lr:g}")
     elif name == "icl_main":
         for seed in ICL_SEEDS:
             for m in ICL_MODELS:
                 f = os.path.join(RES, "hp_best", f"icl_{m}.json")
                 if not os.path.exists(f):
                     sys.exit(f"missing {f}: run icl_hp and `python3 gpu/sweep.py pick icl` first")
-                L.append(f"{t} --model {m} --steps {ICL_STEPS} --seed {seed} --hp gpu/results/hp_best/icl_{m}.json "
+                L.append(f"{t} --model {m} --layout {ICL_LAYOUT} --steps {ICL_STEPS} --seed {seed} "
+                         f"--hp gpu/results/hp_best/icl_{m}.json "
                          f"--full_eval --save --tag {m}_seed{seed}")
     with open(os.path.join(QDIR, f"{name}.txt"), "w") as fh:
         fh.write("\n".join(L) + "\n")

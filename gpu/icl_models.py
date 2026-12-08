@@ -96,8 +96,9 @@ class GPT2RoPE(nn.Module):
 
 
 class ICLModel(nn.Module):
-    def __init__(self, core="bdh", d=128, dropout=0.0):
+    def __init__(self, core="bdh", d=128, dropout=0.0, layout="pair"):
         super().__init__()
+        self.layout = layout
         self.enc = Conv4()
         # centre the image features before they become tokens: Conv-4 features (after ReLU) share a large common
         # component (cosine ~0.85 between different characters), which makes dot-product attention nearly uniform
@@ -124,10 +125,17 @@ class ICLModel(nn.Module):
         else:
             self.core.set_ablate(on)
 
-    def forward(self, imgs, lab):
-        """imgs (B, T, 28, 28) with T = NK+1, lab (B, T) (the query label is ignored) -> logits (B, T, 20)"""
+    def forward(self, imgs, lab, nq=1):
+        """imgs (B, T, 28, 28), lab (B, T); the last nq items are queries (their labels are ignored).
+        layout 'pair':  tokens img, lab, img, lab, ..., query img           -> logits (B, T, 20) at image positions
+        layout 'fused': one token per context example (image + label), then nq query images (no label)
+                        -> logits (B, T, 20), one per item (only the queries are meaningful)"""
         B, T = lab.shape
         fi = self.img_proj(self.feat_bn(self.enc(imgs.flatten(0, 1)))).view(B, T, -1)
+        if self.layout == "fused":
+            ctx = fi[:, :T - nq] + self.lab_emb(lab[:, :T - nq])
+            h = self.core.forward_embeds(self.in_ln(torch.cat([ctx, fi[:, T - nq:]], 1)))
+            return self.head(h)
         fl = self.lab_emb(lab[:, :-1])
         seq = torch.stack([fi[:, :-1], fl], 2).flatten(1, 2)          # img, lab, img, lab, ...
         seq = torch.cat([seq, fi[:, -1:]], 1)                        # ..., query img   -> length 2T-1
@@ -144,7 +152,7 @@ class ProtoNet(nn.Module):
     def set_ablate(self, on):
         pass
 
-    def forward(self, imgs, lab):
+    def forward(self, imgs, lab, nq=1):
         """logits (B, T, 20) at the query only (other positions get zeros); distances to class means of the context"""
         B, T = lab.shape
         f = self.enc(imgs.flatten(0, 1)).view(B, T, -1)
@@ -159,8 +167,8 @@ class ProtoNet(nn.Module):
         return out
 
 
-def make(kind, dropout=0.0):
-    return ProtoNet() if kind == "proto" else ICLModel(kind, dropout=dropout)
+def make(kind, dropout=0.0, layout="pair"):
+    return ProtoNet() if kind == "proto" else ICLModel(kind, dropout=dropout, layout=layout)
 
 
 if __name__ == "__main__":
