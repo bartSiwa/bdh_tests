@@ -343,13 +343,13 @@ def mod_phase(name):
                 for m in ("bdh", "gpt2"):
                     L.append(f"python gpu/modular_icl.py --model {m} --n_task {n_task} --n_layer {depth} "
                              f"--steps 50000 --tag {m}_t{n_task}_L{depth}")
-    elif name == "mod_e3":  # data distribution (Chan et al. 2022): task frequency x context purity
+    elif name == "mod_e3":  # data distribution (Chan et al. 2022): task frequency x kind of context
+        contexts = {"pure": "", "noisy": "--purity 0.7", "nonbursty": "--nonbursty 0.5"}
         for zipf in (0.0, 1.5):
-            for purity in (1.0, 0.7):
+            for cname, flags in contexts.items():
                 for m in ("bdh", "gpt2"):
                     L.append(f"python gpu/modular_icl.py --model {m} --n_task 128 --n_layer 2 --zipf {zipf:g} "
-                             f"--purity {purity:g} --steps 50000 --out modular_dist "
-                             f"--tag {m}_t128_zipf{zipf:g}_pur{purity:g}")
+                             f"{flags} --steps 50000 --out modular_dist --tag {m}_t128_zipf{zipf:g}_{cname}".replace("  ", " "))
     elif name == "icl_long":  # Omniglot, BDH pair: does a smaller lr catch up with a longer training?
         for lr in (5e-4, 2.5e-4, 1.25e-4):
             L.append(f"python gpu/train_icl.py --model bdh --layout pair --steps 60000 --lr {lr} --wd 0.1 "

@@ -14,7 +14,15 @@ Pre-training task sets are nested prefixes of one shuffled list, so n_task=64 co
 Data-distribution variants (E3):
   --zipf A    task frequency ~ 1/rank^A among the pre-training tasks (0 = uniform)
   --purity P  each context example belongs to the sequence's task with probability P, otherwise to a random other
-              pre-training task (P < 1: noisy, less "bursty" contexts); the loss is computed only on clean examples
+              pre-training task (P < 1: noisy contexts); the loss is computed only on clean examples
+  --nonbursty F  a fraction F of the training sequences is "non-bursty" (Chan et al.): every context example comes
+              from another pre-training task, only the query belongs to the sequence's task, loss on the query only.
+              Such a query can only be answered from the weights (e.g. frequent tasks under --zipf).
+
+In-weights vs in-context probes (every run, during training and at the end):
+  iwl          known tasks, context from OTHER tasks (mismatched): accuracy of the query = knowledge in the weights
+               (chance = 1/29); at the end also on held-out inputs and, for the 10% most / 90% least frequent tasks
+  ablation     the memory read (BDH rho / GPT-2 attention) switched off, on known (ID) and new (OOD) tasks
 
 usage: python gpu/modular_icl.py --model bdh --n_task 64 --n_layer 2 --steps 50000 --tag bdh_t64_L2
 """
@@ -43,6 +51,7 @@ p.add_argument("--p", type=int, default=29)
 p.add_argument("--K", type=int, default=32, help="examples per sequence")
 p.add_argument("--zipf", type=float, default=0.0)
 p.add_argument("--purity", type=float, default=1.0)
+p.add_argument("--nonbursty", type=float, default=0.0)
 p.add_argument("--steps", type=int, default=50000)
 p.add_argument("--batch", type=int, default=128)
 p.add_argument("--lr", type=float, default=1e-3)
@@ -75,8 +84,10 @@ w = 1.0 / torch.arange(1, a.n_task + 1, dtype=torch.float) ** a.zipf
 task_prob = (w / w.sum()).to(dev)
 
 
-def batch(task_set, pair_set, B, gen, probs=None, purity=1.0):
-    """tokens (B, 3K), targets z (B, K), clean mask (B, K)"""
+def batch(task_set, pair_set, B, gen, probs=None, purity=1.0, mismatch=0.0):
+    """tokens (B, 3K), targets z (B, K), clean mask (B, K).
+    mismatch: fraction of sequences whose context examples all come from other tasks (drawn from tasks_pre);
+    in those only the query (last example) counts."""
     if probs is None:
         ti = torch.randint(0, len(task_set), (B,), device=dev, generator=gen)
     else:
@@ -88,6 +99,15 @@ def batch(task_set, pair_set, B, gen, probs=None, purity=1.0):
         clean[:, -1] = True  # the last example (the query) always belongs to the task
         other = task_set[torch.randint(0, len(task_set), (B, K), device=dev, generator=gen)]
         ab = torch.where(clean[..., None], ab, other)
+    if mismatch > 0:
+        m = torch.rand(B, device=dev, generator=gen) < mismatch
+        oi = torch.randint(0, len(tasks_pre) - 1, (B, K), device=dev, generator=gen)
+        same = (tasks_pre[oi] == task_set[ti][:, None, :]).all(-1)       # never the query's own task
+        oi = torch.where(same, oi + 1, oi)
+        mm = m[:, None].expand(B, K).clone()
+        mm[:, -1] = False
+        ab = torch.where(mm[..., None], tasks_pre[oi], ab)
+        clean = clean & ~mm
     xy = pair_set[torch.randint(0, len(pair_set), (B, K), device=dev, generator=gen)]
     z = (ab[..., 0] * xy[..., 0] + ab[..., 1] * xy[..., 1]) % P
     tok = torch.stack([xy[..., 0], xy[..., 1], z], -1).view(B, 3 * K)
@@ -127,13 +147,13 @@ warm = int(a.warmup * a.steps)
 
 
 @torch.no_grad()
-def evaluate(task_set, pair_set, seed, ablate=False):
+def evaluate(task_set, pair_set, seed, ablate=False, mismatch=False):
     model.eval()
     model.set_ablate(ablate)
     gen = torch.Generator(device=dev).manual_seed(seed)
     ok = torch.zeros(K, device=dev)
     for i in range(0, a.eval_seqs, 256):
-        tok, z, _ = batch(task_set, pair_set, min(256, a.eval_seqs - i), gen)
+        tok, z, _ = batch(task_set, pair_set, min(256, a.eval_seqs - i), gen, mismatch=1.0 if mismatch else 0.0)
         ok += (model(tok).argmax(-1) == z).float().sum(0)
     model.set_ablate(False)
     model.train()
@@ -180,7 +200,8 @@ for step in range(start, a.steps + 1):
         tr = evaluate(tasks_pre, pair_train, 101)
         idd = evaluate(tasks_pre, pair_test, 102)
         ood = evaluate(tasks_ood, pair_test, 103)
-        pt = {"step": step, "train": tr["late"], "id": idd["late"], "ood": ood["late"],
+        iwl = evaluate(tasks_pre, pair_train, 104, mismatch=True)
+        pt = {"step": step, "train": tr["late"], "id": idd["late"], "ood": ood["late"], "iwl": iwl["last"],
               "train_loss": sum(run_loss) / len(run_loss) if run_loss else None, "train_time_s": timer.total,
               "param_norm": torch.sqrt(sum((q.float() ** 2).sum() for q in model.parameters())).item()}
         if step % (a.eval_every * 10) == 0:
@@ -188,6 +209,7 @@ for step in range(start, a.steps + 1):
         log["curve"].append(pt)
         if step % (a.eval_every * 10) == 0:
             print(f"{a.tag} step {step} train {tr['late']:.3f} ID {idd['late']:.3f} OOD {ood['late']:.3f} "
+                  f"IWL {iwl['last']:.3f} "
                   f"loss {pt['train_loss']} t={timer.total / 60:.1f}min", flush=True)
         run_loss = []
     if step == a.steps:
@@ -195,7 +217,8 @@ for step in range(start, a.steps + 1):
     for gr in opt.param_groups:
         gr["lr"] = lr_at(step, a.steps, a.lr, warm)
     with timer:
-        tok, z, clean = batch(tasks_pre, pair_train, a.batch, gen, task_prob if a.zipf else None, a.purity)
+        tok, z, clean = batch(tasks_pre, pair_train, a.batch, gen, task_prob if a.zipf else None, a.purity,
+                              a.nonbursty)
         loss = F.cross_entropy(model(tok)[clean], z[clean])
         loss.backward()
         opt_step(model, opt, scaler, 1.0)
@@ -216,13 +239,23 @@ if dev.type == "cuda":
 a.eval_seqs = 2048
 log["final"] = {"train": evaluate(tasks_pre, pair_train, 201), "id": evaluate(tasks_pre, pair_test, 202),
                 "ood": evaluate(tasks_ood, pair_test, 203),
-                "ood_ablation": evaluate(tasks_ood, pair_test, 204, ablate=True)["late"]}
-log["milestones"] = {f"{k}_{int(100 * t)}": first(k, t) for k in ("train", "id", "ood") for t in (0.5, 0.9, 0.99)}
+                "ood_ablation": evaluate(tasks_ood, pair_test, 204, ablate=True)["late"],
+                "id_ablation": evaluate(tasks_pre, pair_test, 205, ablate=True)["late"],
+                "train_ablation": evaluate(tasks_pre, pair_train, 206, ablate=True)["late"],
+                "iwl_train_pairs": evaluate(tasks_pre, pair_train, 207, mismatch=True)["last"],
+                "iwl_test_pairs": evaluate(tasks_pre, pair_test, 208, mismatch=True)["last"]}
+nf = max(1, a.n_task // 10)  # the most frequent 10% of tasks under --zipf (task ranks = order in tasks_pre)
+for name, ts in (("frequent", tasks_pre[:nf]), ("rare", tasks_pre[nf:])):
+    if len(ts):
+        log["final"][f"icl_{name}"] = evaluate(ts, pair_test, 209)["late"]
+        log["final"][f"iwl_{name}"] = evaluate(ts, pair_train, 210, mismatch=True)["last"]
+log["milestones"] = {f"{k}_{int(100 * t)}": first(k, t) for k in ("train", "id", "ood", "iwl") for t in (0.5, 0.9, 0.99)}
 peak = max(log["curve"], key=lambda c: c["ood"])
 log["ood_peak"] = {"step": peak["step"], "acc": peak["ood"]}
 log["sparsity_final"] = sparsity()
 print(f"{a.tag} FINAL train {log['final']['train']['late']:.3f} ID {log['final']['id']['late']:.3f} "
       f"OOD {log['final']['ood']['late']:.3f} (peak {peak['ood']:.3f} @ {peak['step']}) "
-      f"ablation {log['final']['ood_ablation']:.3f} | {log['milestones']}", flush=True)
+      f"IWL {log['final']['iwl_train_pairs']:.3f} ablation OOD {log['final']['ood_ablation']:.3f} "
+      f"ID {log['final']['id_ablation']:.3f} | {log['milestones']}", flush=True)
 save_json(log, a.out, f"{a.tag}.json")
 res.done()
