@@ -1,0 +1,228 @@
+"""Grokking and in-context learning on modular arithmetic (after He, Doshi, Das, Gromov 2024, arXiv:2406.02550),
+with data-distribution variants (after Chan et al. 2022, arXiv:2205.05055). BDH vs GPT-2 with RoPE.
+
+Tasks: z = a*x + b*y mod p (p = 29), one task = one pair (a, b), 841 in total. A sequence holds K examples
+(x, y, z) of one task: tokens x1 y1 z1 x2 y2 z2 ... ; the model predicts every z from x, y and the earlier examples.
+No token says which task it is, so the task can only be inferred from the examples (in-context).
+
+Splits (fixed, seed 0): 20% of the 841 input pairs (x, y) are held out; 64 tasks are held out (OOD).
+  train  sequences of the n_task pre-training tasks, inputs from the 80% of pairs
+  ID     pre-training tasks, held-out inputs      -> generalisation within known tasks (where grokking shows)
+  OOD    held-out tasks, held-out inputs           -> only solvable by in-context learning
+Pre-training task sets are nested prefixes of one shuffled list, so n_task=64 contains the 16 of n_task=16.
+
+Data-distribution variants (E3):
+  --zipf A    task frequency ~ 1/rank^A among the pre-training tasks (0 = uniform)
+  --purity P  each context example belongs to the sequence's task with probability P, otherwise to a random other
+              pre-training task (P < 1: noisy, less "bursty" contexts); the loss is computed only on clean examples
+
+usage: python gpu/modular_icl.py --model bdh --n_task 64 --n_layer 2 --steps 50000 --tag bdh_t64_L2
+"""
+import argparse
+import math
+import os
+import sys
+import time
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common  # noqa: E402
+from common import Timer, device, env_info, lr_at, make_opt, n_params, opt_step, save_json, seed_all  # noqa: E402
+from icl_models import GPT2RoPE  # noqa: E402
+from lm_models import BDHCode, bdh  # noqa: E402
+from resume import Resumer, rng_state, set_rng_state  # noqa: E402
+
+p = argparse.ArgumentParser()
+p.add_argument("--model", required=True, choices=["bdh", "gpt2"])
+p.add_argument("--n_task", type=int, default=64)
+p.add_argument("--n_layer", type=int, default=2)
+p.add_argument("--p", type=int, default=29)
+p.add_argument("--K", type=int, default=32, help="examples per sequence")
+p.add_argument("--zipf", type=float, default=0.0)
+p.add_argument("--purity", type=float, default=1.0)
+p.add_argument("--steps", type=int, default=50000)
+p.add_argument("--batch", type=int, default=128)
+p.add_argument("--lr", type=float, default=1e-3)
+p.add_argument("--wd", type=float, default=0.1)
+p.add_argument("--warmup", type=float, default=0.02)
+p.add_argument("--seed", type=int, default=1)
+p.add_argument("--eval_every", type=int, default=500)
+p.add_argument("--eval_seqs", type=int, default=512)
+p.add_argument("--ckpt_every_min", type=float, default=10)
+p.add_argument("--tag", default=None)
+p.add_argument("--out", default="modular")
+a = p.parse_args()
+a.tag = a.tag or f"{a.model}_t{a.n_task}_L{a.n_layer}_seed{a.seed}"
+common.set_precision("fp32")
+dev = device()
+seed_all(a.seed)
+P, K, D = a.p, a.K, 128
+
+# ---------------- fixed splits ----------------
+g0 = torch.Generator().manual_seed(0)
+pairs = torch.stack(torch.meshgrid(torch.arange(P), torch.arange(P), indexing="ij"), -1).view(-1, 2)  # (p*p, 2)
+perm = torch.randperm(P * P, generator=g0)
+n_hold = int(0.2 * P * P)
+pair_test, pair_train = pairs[perm[:n_hold]].to(dev), pairs[perm[n_hold:]].to(dev)
+tasks = pairs[torch.randperm(P * P, generator=g0)]          # (a, b) in a fixed random order
+tasks_ood = tasks[-64:].to(dev)
+assert a.n_task <= P * P - 64
+tasks_pre = tasks[:a.n_task].to(dev)
+w = 1.0 / torch.arange(1, a.n_task + 1, dtype=torch.float) ** a.zipf
+task_prob = (w / w.sum()).to(dev)
+
+
+def batch(task_set, pair_set, B, gen, probs=None, purity=1.0):
+    """tokens (B, 3K), targets z (B, K), clean mask (B, K)"""
+    if probs is None:
+        ti = torch.randint(0, len(task_set), (B,), device=dev, generator=gen)
+    else:
+        ti = torch.multinomial(probs, B, replacement=True, generator=gen)
+    ab = task_set[ti][:, None, :].expand(B, K, 2)
+    clean = torch.ones(B, K, dtype=torch.bool, device=dev)
+    if purity < 1.0:
+        clean = torch.rand(B, K, device=dev, generator=gen) < purity
+        clean[:, -1] = True  # the last example (the query) always belongs to the task
+        other = task_set[torch.randint(0, len(task_set), (B, K), device=dev, generator=gen)]
+        ab = torch.where(clean[..., None], ab, other)
+    xy = pair_set[torch.randint(0, len(pair_set), (B, K), device=dev, generator=gen)]
+    z = (ab[..., 0] * xy[..., 0] + ab[..., 1] * xy[..., 1]) % P
+    tok = torch.stack([xy[..., 0], xy[..., 1], z], -1).view(B, 3 * K)
+    return tok, z, clean
+
+
+class Model(nn.Module):
+    def __init__(self, kind, n_layer):
+        super().__init__()
+        self.emb = nn.Embedding(P, D)
+        nn.init.normal_(self.emb.weight, std=0.02)
+        self.in_ln = nn.LayerNorm(D, elementwise_affine=False, bias=False)
+        if kind == "bdh":
+            self.core = BDHCode(bdh.BDHConfig(n_layer=n_layer, n_embd=D, n_head=4, mlp_internal_dim_multiplier=16,
+                                              dropout=0.0, vocab_size=P))
+            self.core.embed, self.core.lm_head = None, None
+        else:
+            self.core = GPT2RoPE(n_layer=n_layer, d=D, nh=4, dropout=0.0)
+        self.head = nn.Linear(D, P)
+        self.kind = kind
+
+    def set_ablate(self, on):
+        if self.kind == "bdh":
+            self.core.ablate_memory = on
+        else:
+            self.core.set_ablate(on)
+
+    def forward(self, tok):  # -> logits for z_i, read at the position of y_i: (B, K, P)
+        h = self.core.forward_embeds(self.in_ln(self.emb(tok)))
+        return self.head(h[:, 1::3])
+
+
+model = Model(a.model, a.n_layer).to(dev)
+opt = make_opt(model, a.lr, a.wd)
+scaler = common.make_scaler(dev)
+warm = int(a.warmup * a.steps)
+
+
+@torch.no_grad()
+def evaluate(task_set, pair_set, seed, ablate=False):
+    model.eval()
+    model.set_ablate(ablate)
+    gen = torch.Generator(device=dev).manual_seed(seed)
+    ok = torch.zeros(K, device=dev)
+    for i in range(0, a.eval_seqs, 256):
+        tok, z, _ = batch(task_set, pair_set, min(256, a.eval_seqs - i), gen)
+        ok += (model(tok).argmax(-1) == z).float().sum(0)
+    model.set_ablate(False)
+    model.train()
+    acc = (ok / a.eval_seqs).tolist()           # accuracy by position = number of earlier examples
+    return {"last": acc[-1], "late": sum(acc[16:]) / len(acc[16:]), "by_pos": acc}
+
+
+def sparsity():
+    if a.model != "bdh":
+        return None
+    model.eval()
+    model.core.stats = []
+    with torch.no_grad():
+        model(batch(tasks_ood, pair_test, 64, torch.Generator(device=dev).manual_seed(5))[0])
+    s = [x["xy_active"] for x in model.core.stats]
+    model.core.stats = None
+    model.train()
+    return s
+
+
+log = {"args": vars(a), "params": n_params(model), "env": env_info(dev), "curve": [],
+       "n_pairs_train": len(pair_train), "n_pairs_test": len(pair_test)}
+timer, t0 = Timer(dev), time.time()
+gen = torch.Generator(device=dev).manual_seed(a.seed + 3)
+start, run_loss = 0, []
+res = Resumer(a.tag, a.ckpt_every_min, enabled=a.ckpt_every_min > 0)
+st = res.load()
+if st:
+    model.load_state_dict(st["model"])
+    opt.load_state_dict(st["opt"])
+    set_rng_state(st["rng"], gen)
+    log, start, run_loss, timer.total = st["log"], st["step"], st["run_loss"], st["train_time_s"]
+    log.setdefault("resumed_at", []).append(start)
+print(f"{a.tag}: {a.model} L={a.n_layer} params={log['params'] / 1e6:.2f}M n_task={a.n_task} zipf={a.zipf} "
+      f"purity={a.purity} on {dev}" + (f", resumed at {start}" if start else ""), flush=True)
+step = start
+for step in range(start, a.steps + 1):
+    if res.due():
+        res.save({"model": model.state_dict(), "opt": opt.state_dict(), "rng": rng_state(gen), "log": log,
+                  "step": step, "run_loss": run_loss, "train_time_s": timer.total})
+        if res.stop:
+            sys.exit(0)
+    if (step % a.eval_every == 0 or step == a.steps) and not (log["curve"] and log["curve"][-1]["step"] == step):
+        tr = evaluate(tasks_pre, pair_train, 101)
+        idd = evaluate(tasks_pre, pair_test, 102)
+        ood = evaluate(tasks_ood, pair_test, 103)
+        pt = {"step": step, "train": tr["late"], "id": idd["late"], "ood": ood["late"],
+              "train_loss": sum(run_loss) / len(run_loss) if run_loss else None, "train_time_s": timer.total,
+              "param_norm": torch.sqrt(sum((q.float() ** 2).sum() for q in model.parameters())).item()}
+        if step % (a.eval_every * 10) == 0:
+            pt["xy_active"] = sparsity()
+        log["curve"].append(pt)
+        if step % (a.eval_every * 10) == 0:
+            print(f"{a.tag} step {step} train {tr['late']:.3f} ID {idd['late']:.3f} OOD {ood['late']:.3f} "
+                  f"loss {pt['train_loss']} t={timer.total / 60:.1f}min", flush=True)
+        run_loss = []
+    if step == a.steps:
+        break
+    for gr in opt.param_groups:
+        gr["lr"] = lr_at(step, a.steps, a.lr, warm)
+    with timer:
+        tok, z, clean = batch(tasks_pre, pair_train, a.batch, gen, task_prob if a.zipf else None, a.purity)
+        loss = F.cross_entropy(model(tok)[clean], z[clean])
+        loss.backward()
+        opt_step(model, opt, scaler, 1.0)
+    lv = loss.item()
+    if math.isfinite(lv):
+        run_loss.append(lv)
+
+
+def first(key, thr):
+    return next((c["step"] for c in log["curve"] if c[key] >= thr), None)
+
+
+log["steps_done"] = step
+log["train_time_s"] = timer.total
+log["wall_s"] = time.time() - t0
+if dev.type == "cuda":
+    log["peak_mem_gb"] = torch.cuda.max_memory_allocated() / 2**30
+a.eval_seqs = 2048
+log["final"] = {"train": evaluate(tasks_pre, pair_train, 201), "id": evaluate(tasks_pre, pair_test, 202),
+                "ood": evaluate(tasks_ood, pair_test, 203),
+                "ood_ablation": evaluate(tasks_ood, pair_test, 204, ablate=True)["late"]}
+log["milestones"] = {f"{k}_{int(100 * t)}": first(k, t) for k in ("train", "id", "ood") for t in (0.5, 0.9, 0.99)}
+peak = max(log["curve"], key=lambda c: c["ood"])
+log["ood_peak"] = {"step": peak["step"], "acc": peak["ood"]}
+log["sparsity_final"] = sparsity()
+print(f"{a.tag} FINAL train {log['final']['train']['late']:.3f} ID {log['final']['id']['late']:.3f} "
+      f"OOD {log['final']['ood']['late']:.3f} (peak {peak['ood']:.3f} @ {peak['step']}) "
+      f"ablation {log['final']['ood_ablation']:.3f} | {log['milestones']}", flush=True)
+save_json(log, a.out, f"{a.tag}.json")
+res.done()

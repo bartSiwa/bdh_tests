@@ -322,6 +322,42 @@ def icl_phase(name):
         fh.write("\n".join(L) + "\n")
 
 
+# ---------------- grokking, ICL on modular arithmetic, data distribution; long ICL run ----------------
+MOD = ("grok_e1", "mod_e2", "mod_e3", "icl_long")
+
+
+def mod_phase(name):
+    L = []
+    if name == "grok_e1":  # classic grokking (Power et al. 2022): (x + y) mod 97
+        for frac in (0.3, 0.5):
+            for seed in (1, 2):
+                for m in ("bdh", "gpt2"):
+                    L.append(f"python gpu/grokking.py --model {m} --op add --frac {frac} --wd 1.0 --steps 50000 "
+                             f"--seed {seed} --precision fp32 --tag {m}_add_frac{frac:g}_wd1_seed{seed}")
+        for m in ("bdh", "gpt2"):  # control without weight decay
+            L.append(f"python gpu/grokking.py --model {m} --op add --frac 0.3 --wd 0 --steps 50000 --seed 1 "
+                     f"--precision fp32 --stop_after_grok 5000 --tag {m}_add_frac0.3_wd0_seed1")
+    elif name == "mod_e2":  # grokking vs in-context learning (He et al. 2024): number of tasks x depth
+        for n_task in (16, 64, 256):
+            for depth in (2, 4):
+                for m in ("bdh", "gpt2"):
+                    L.append(f"python gpu/modular_icl.py --model {m} --n_task {n_task} --n_layer {depth} "
+                             f"--steps 50000 --tag {m}_t{n_task}_L{depth}")
+    elif name == "mod_e3":  # data distribution (Chan et al. 2022): task frequency x context purity
+        for zipf in (0.0, 1.5):
+            for purity in (1.0, 0.7):
+                for m in ("bdh", "gpt2"):
+                    L.append(f"python gpu/modular_icl.py --model {m} --n_task 128 --n_layer 2 --zipf {zipf:g} "
+                             f"--purity {purity:g} --steps 50000 --out modular_dist "
+                             f"--tag {m}_t128_zipf{zipf:g}_pur{purity:g}")
+    elif name == "icl_long":  # Omniglot, BDH pair: does a smaller lr catch up with a longer training?
+        for lr in (5e-4, 2.5e-4, 1.25e-4):
+            L.append(f"python gpu/train_icl.py --model bdh --layout pair --steps 60000 --lr {lr} --wd 0.1 "
+                     f"--full_eval --out icl_long --tag bdh_pair_lr{lr:g}_60k")
+    with open(os.path.join(QDIR, f"{name}.txt"), "w") as fh:
+        fh.write("\n".join(L) + "\n")
+
+
 def estimate_icl():
     r = {m: json.load(open(f)) for m in ICL_MODELS
          for f in [os.path.join(RES, "smoke_icl", f"{m}.json")] if os.path.exists(f)}
@@ -402,7 +438,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "estimate_icl":
         estimate_icl()
     else:
-        icl_phase(sys.argv[1]) if sys.argv[1] in ICL else small_phase(sys.argv[1]) if sys.argv[1] in SMALL \
-            else phase(sys.argv[1])
+        mod_phase(sys.argv[1]) if sys.argv[1] in MOD else icl_phase(sys.argv[1]) if sys.argv[1] in ICL \
+            else small_phase(sys.argv[1]) if sys.argv[1] in SMALL else phase(sys.argv[1])
         print(open(os.path.join(QDIR, f"{sys.argv[1]}.txt")).read().count("\n"), "jobs ->",
               f"gpu/queues/{sys.argv[1]}.txt")

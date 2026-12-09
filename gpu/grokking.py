@@ -103,8 +103,18 @@ for step in range(a.steps + 1):
         tra, trl = acc_loss(Xtr, Ctr)
         vaa, val = acc_loss(Xva, Cva)
         wn = torch.sqrt(sum((q.float() ** 2).sum() for q in model.parameters())).item()
-        log["curve"].append({"step": step, "train_acc": tra, "val_acc": vaa, "train_loss": trl, "val_loss": val,
-                             "param_norm": wn, "train_time_s": timer.total})
+        point = {"step": step, "train_acc": tra, "val_acc": vaa, "train_loss": trl, "val_loss": val,
+                 "param_norm": wn, "train_time_s": timer.total}
+        if a.model.startswith("bdh") and step % (a.eval_every * 5) == 0:  # sparsity over training (validation inputs)
+            model.eval()
+            model.stats = []
+            with torch.no_grad():
+                run(Xva[:512])
+            point["xy_active"] = [s["xy_active"] for s in model.stats]
+            point["x_active"] = [s["x_active"] for s in model.stats]
+            model.stats = None
+            model.train()
+        log["curve"].append(point)
         if log["step_train99"] is None and tra >= 0.99:
             log["step_train99"] = step
         if log["step_val99"] is None and vaa >= 0.99:
