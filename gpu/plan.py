@@ -38,6 +38,13 @@ phases (in order; later ones need the earlier results):
   vis_hp     grid for BDH-Vision and ViT, size s, CIFAR-10 (validation = 5k images held out of train)
   vis_main   tuned runs: MNIST, Fashion, SVHN, CIFAR-10, CIFAR-100; size s 3 seeds; size m on CIFAR; causal BDH
   vis_eqtime ViT with the same training time as BDH-Vision
+Modular arithmetic (grokking / ICL / data distribution), queues written by mod_phase():
+  grok_e1    classic grokking (x + y) mod 97, BDH vs GPT-2, frac 0.3 / 0.5 (+ wd 0 control)
+  mod_e2     ICL on a*x + b*y mod 29, i.i.d. sampler (did not learn: loss plateau)
+  mod_e3     data distribution (Zipf, noisy, non-bursty), i.i.d. sampler (did not learn either)
+  mod_e2s    E2 with the He et al. sampler: lr x wd scan, 512 tasks, depth 2, 20k steps
+  mod_e2m    E2 main: 32 / 128 / 512 tasks x depth 2 / 4 at the best scan point (needs mod_e2s results)
+  icl_long   Omniglot BDH pair, 60k steps, 3 learning rates
 Edit the constants below to change budgets.
 """
 import glob
@@ -323,7 +330,22 @@ def icl_phase(name):
 
 
 # ---------------- grokking, ICL on modular arithmetic, data distribution; long ICL run ----------------
-MOD = ("grok_e1", "mod_e2", "mod_e3", "icl_long")
+MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "icl_long")
+
+
+def mod_best(m):
+    """Best mod_e2s point of a model: highest final OOD accuracy, then train accuracy."""
+    best = None
+    for f in glob.glob(os.path.join(RES, "modular_he", f"scan_{m}_*.json")):
+        r = json.load(open(f))
+        key = (round(r["final"]["ood"]["late"], 2), r["final"]["train"]["late"])
+        print(f"  {os.path.basename(f)}: OOD {key[0]:.2f} train {key[1]:.3f}")
+        if best is None or key > best[0]:
+            best = (key, r["args"]["lr"], r["args"]["wd"])
+    if best is None:
+        sys.exit("mod_e2s results missing")
+    print(f"{m}: lr {best[1]:g} wd {best[2]:g}")
+    return best[1], best[2]
 
 
 def mod_phase(name):
@@ -350,6 +372,23 @@ def mod_phase(name):
                 for m in ("bdh", "gpt2"):
                     L.append(f"python gpu/modular_icl.py --model {m} --n_task 128 --n_layer 2 --zipf {zipf:g} "
                              f"{flags} --steps 50000 --out modular_dist --tag {m}_t128_zipf{zipf:g}_{cname}".replace("  ", " "))
+    elif name == "mod_e2s":  # E2 again with the He et al. sampler (rectangular tasks, balanced aligned batches):
+        # lr x wd scan, 512 tasks, depth 2, 20k steps of batch 512
+        grid = {"gpt2": [(lr, wd) for lr in (1.5e-4, 3e-4, 6e-4, 1.2e-3) for wd in (0.5, 2.0)],
+                "bdh": [(lr, wd) for lr in (3e-4, 1.2e-3) for wd in (0.5, 2.0)]}
+        for m, pts in grid.items():
+            for lr, wd in pts:
+                L.append(f"python gpu/modular_icl.py --model {m} --n_task 512 --n_layer 2 --steps 20000 --batch 512 "
+                         f"{'--accum 2 ' if m == 'bdh' else ''}--lr {lr:g} --wd {wd:g} --out modular_he "
+                         f"--tag scan_{m}_lr{lr:g}_wd{wd:g}")
+    elif name == "mod_e2m":  # main E2: number of tasks x depth with the best scan point of each model
+        for m in ("bdh", "gpt2"):
+            lr, wd = mod_best(m)
+            for n_task in (32, 128, 512):
+                for depth in (2, 4):
+                    L.append(f"python gpu/modular_icl.py --model {m} --n_task {n_task} --n_layer {depth} --steps 50000 "
+                             f"--batch 512 {'--accum 2 ' if m == 'bdh' else ''}--lr {lr:g} --wd {wd:g} "
+                             f"--out modular_he --tag {m}_t{n_task}_L{depth}")
     elif name == "icl_long":  # Omniglot, BDH pair: does a smaller lr catch up with a longer training?
         for lr in (5e-4, 2.5e-4, 1.25e-4):
             L.append(f"python gpu/train_icl.py --model bdh --layout pair --steps 60000 --lr {lr} --wd 0.1 "

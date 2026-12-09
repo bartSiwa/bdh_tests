@@ -19,6 +19,13 @@ Data-distribution variants (E3):
               from another pre-training task, only the query belongs to the sequence's task, loss on the query only.
               Such a query can only be answered from the weights (e.g. frequent tasks under --zipf).
 
+Training sampler (--sampler):
+  he   (default) as in He et al. App. D, without which their models plateau at loss ~3: pre-training tasks are drawn
+       in fours by the "rectangular rule" (a,b), (a+da,b), (a,b+db), (a+da,b+db), and every batch is balanced and
+       aligned: each task appears equally often and all tasks of a batch share the same input sequences (x, y).
+       Requires --zipf 0, --purity 1, --nonbursty 0 and n_task % 4 == 0.
+  iid  every sequence draws its task and inputs independently (used by the first E2/E3 runs, which did not learn).
+
 In-weights vs in-context probes (every run, during training and at the end):
   iwl          known tasks, context from OTHER tasks (mismatched): accuracy of the query = knowledge in the weights
                (chance = 1/29); at the end also on held-out inputs and, for the 10% most / 90% least frequent tasks
@@ -52,11 +59,14 @@ p.add_argument("--K", type=int, default=32, help="examples per sequence")
 p.add_argument("--zipf", type=float, default=0.0)
 p.add_argument("--purity", type=float, default=1.0)
 p.add_argument("--nonbursty", type=float, default=0.0)
+p.add_argument("--sampler", default="he", choices=["he", "iid"])
 p.add_argument("--steps", type=int, default=50000)
-p.add_argument("--batch", type=int, default=128)
-p.add_argument("--lr", type=float, default=1e-3)
-p.add_argument("--wd", type=float, default=0.1)
-p.add_argument("--warmup", type=float, default=0.02)
+p.add_argument("--batch", type=int, default=512)
+p.add_argument("--accum", type=int, default=1, help="micro-batches per step (same batch, less memory)")
+p.add_argument("--lr", type=float, default=1.5e-4)
+p.add_argument("--wd", type=float, default=2.0)
+p.add_argument("--beta2", type=float, default=0.98)
+p.add_argument("--warmup", type=float, default=0.05)
 p.add_argument("--seed", type=int, default=1)
 p.add_argument("--eval_every", type=int, default=500)
 p.add_argument("--eval_seqs", type=int, default=512)
@@ -79,7 +89,21 @@ pair_test, pair_train = pairs[perm[:n_hold]].to(dev), pairs[perm[n_hold:]].to(de
 tasks = pairs[torch.randperm(P * P, generator=g0)]          # (a, b) in a fixed random order
 tasks_ood = tasks[-64:].to(dev)
 assert a.n_task <= P * P - 64
-tasks_pre = tasks[:a.n_task].to(dev)
+if a.sampler == "iid":
+    tasks_pre = tasks[:a.n_task].to(dev)
+else:  # rectangular rule; one fixed sequence of rectangles (seed 0), so smaller task sets are prefixes of larger
+    assert a.zipf == 0 and a.purity == 1 and a.nonbursty == 0 and a.n_task % 4 == 0
+    used, rect = {tuple(t) for t in tasks[-64:].tolist()}, []
+    while len(rect) < a.n_task:
+        a0, b0, da, db = torch.randint(0, P, (4,), generator=g0).tolist()
+        if da == 0 or db == 0:
+            continue
+        c = [(a0, b0), ((a0 + da) % P, b0), (a0, (b0 + db) % P), ((a0 + da) % P, (b0 + db) % P)]
+        if any(t in used for t in c):
+            continue
+        used.update(c)
+        rect += c
+    tasks_pre = torch.tensor(rect, dtype=torch.long).to(dev)
 w = 1.0 / torch.arange(1, a.n_task + 1, dtype=torch.float) ** a.zipf
 task_prob = (w / w.sum()).to(dev)
 
@@ -140,8 +164,25 @@ class Model(nn.Module):
         return self.head(h[:, 1::3])
 
 
+def balanced_batch(step, gen):
+    """He et al.: T tasks per batch (all of them if n_task <= B, else the next block of a per-epoch permutation),
+    each with the same S = B / T input sequences."""
+    T = min(a.n_task, a.batch)
+    assert a.batch % T == 0 and a.n_task % T == 0, "batch and n_task must divide one another"
+    S, per_epoch = a.batch // T, a.n_task // T
+    ep, blk = divmod(step, per_epoch)
+    order = torch.randperm(a.n_task, generator=torch.Generator().manual_seed(1000 * a.seed + ep)).to(dev)
+    ti = order[blk * T:(blk + 1) * T]
+    xy = pair_train[torch.randint(0, len(pair_train), (S, K), device=dev, generator=gen)]
+    ab = tasks_pre[ti][:, None, None, :].expand(T, S, K, 2).reshape(a.batch, K, 2)
+    xy = xy[None].expand(T, S, K, 2).reshape(a.batch, K, 2)
+    z = (ab[..., 0] * xy[..., 0] + ab[..., 1] * xy[..., 1]) % P
+    tok = torch.stack([xy[..., 0], xy[..., 1], z], -1).view(a.batch, 3 * K)
+    return tok, z, torch.ones_like(z, dtype=torch.bool)
+
+
 model = Model(a.model, a.n_layer).to(dev)
-opt = make_opt(model, a.lr, a.wd)
+opt = make_opt(model, a.lr, a.wd, betas=(0.9, a.beta2))
 scaler = common.make_scaler(dev)
 warm = int(a.warmup * a.steps)
 
@@ -188,7 +229,7 @@ if st:
     log, start, run_loss, timer.total = st["log"], st["step"], st["run_loss"], st["train_time_s"]
     log.setdefault("resumed_at", []).append(start)
 print(f"{a.tag}: {a.model} L={a.n_layer} params={log['params'] / 1e6:.2f}M n_task={a.n_task} zipf={a.zipf} "
-      f"purity={a.purity} on {dev}" + (f", resumed at {start}" if start else ""), flush=True)
+      f"purity={a.purity} sampler={a.sampler} B={a.batch} lr={a.lr:g} wd={a.wd:g} on {dev}" + (f", resumed at {start}" if start else ""), flush=True)
 step = start
 for step in range(start, a.steps + 1):
     if res.due():
@@ -217,10 +258,16 @@ for step in range(start, a.steps + 1):
     for gr in opt.param_groups:
         gr["lr"] = lr_at(step, a.steps, a.lr, warm)
     with timer:
-        tok, z, clean = batch(tasks_pre, pair_train, a.batch, gen, task_prob if a.zipf else None, a.purity,
-                              a.nonbursty)
-        loss = F.cross_entropy(model(tok)[clean], z[clean])
-        loss.backward()
+        if a.sampler == "he":
+            tok, z, clean = balanced_batch(step, gen)
+        else:
+            tok, z, clean = batch(tasks_pre, pair_train, a.batch, gen, task_prob if a.zipf else None, a.purity,
+                                  a.nonbursty)
+        loss = 0.0
+        for tk, zz, cl in zip(tok.chunk(a.accum), z.chunk(a.accum), clean.chunk(a.accum)):
+            part = F.cross_entropy(model(tk)[cl], zz[cl]) * cl.sum() / clean.sum()
+            part.backward()
+            loss = loss + part.detach()
         opt_step(model, opt, scaler, 1.0)
     lv = loss.item()
     if math.isfinite(lv):
