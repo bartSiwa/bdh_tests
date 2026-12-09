@@ -20,6 +20,8 @@ ICL on Omniglot (gpu/train_icl.py, gpu/icl_data.py), BDH vs GPT-2 with RoPE vs P
   icl_hp      lr in {5e-4, 1e-3, 2e-3, 4e-3} x {BDH, GPT-2} x {pair, fused} + ProtoNet, 5000 steps (20 jobs)
               then: python3 gpu/sweep.py pick icl
   icl_main    the 5 variants x 3 seeds, 30000 steps, full test grid, ablation, weights saved (15 jobs)
+  icl_hp_ext  BDH pair: lr 2.5e-4 and 1.25e-4 (its best lr, 5e-4, was at the lower edge)       (2 jobs)
+  icl_main_fix  BDH pair, 3 seeds, with the lr chosen after icl_hp_ext; empty queue if unchanged (3 jobs)
   estimate_icl  projected hours from icl_smoke
 
 The larger phases below (sizes s/m, several corpora, grokking) are kept for later.
@@ -263,7 +265,7 @@ def small_phase(name):
 ICL_MODELS = ["bdh", "gpt2", "proto"]
 ICL_LRS = [5e-4, 1e-3, 2e-3, 4e-3]
 ICL_HP_STEPS, ICL_STEPS, ICL_SEEDS = 5000, 30000, [1, 2, 3]
-ICL = ("icl_smoke", "icl_probe", "icl_hp", "icl_main")
+ICL = ("icl_smoke", "icl_probe", "icl_hp", "icl_main", "icl_hp_ext", "icl_main_fix")
 # after icl_probe: both token layouts are studied (fused: memory capacity; pair: how ICL emerges);
 # ProtoNet has no sequence model, so it has a single variant
 ICL_VARIANTS = [("bdh", "pair"), ("bdh", "fused"), ("gpt2", "pair"), ("gpt2", "fused"), ("proto", "pair")]
@@ -289,6 +291,24 @@ def icl_phase(name):
             for lr in ICL_LRS:
                 L.append(f"{t} --model {m} --layout {layout} --steps {ICL_HP_STEPS} --lr {lr} --wd 0.1 --out hp_icl "
                          f"--tag {icl_key(m, layout)}_lr{lr:g}")
+    elif name == "icl_hp_ext":
+        for lr in (2.5e-4, 1.25e-4):
+            L.append(f"{t} --model bdh --layout pair --steps {ICL_HP_STEPS} --lr {lr} --wd 0.1 --out hp_icl "
+                     f"--tag bdh_pair_lr{lr:g}")
+    elif name == "icl_main_fix":
+        best = json.load(open(os.path.join(RES, "hp_best", "icl_bdh_pair.json")))
+        used = json.load(open(os.path.join(RES, "icl", "bdh_pair_seed1.json")))["args"]["lr"]
+        if best["lr"] == used:
+            print(f"BDH pair: best lr is still {used:g}; nothing to rerun")
+        else:
+            print(f"BDH pair: best lr {best['lr']:g} (main runs used {used:g}) -> 3 new runs in gpu/results/icl_fix")
+            for seed in ICL_SEEDS:
+                L.append(f"{t} --model bdh --layout pair --steps {ICL_STEPS} --seed {seed} "
+                         f"--hp gpu/results/hp_best/icl_bdh_pair.json --full_eval --save --out icl_fix "
+                         f"--tag bdh_pair_lr{best['lr']:g}_seed{seed}")
+        with open(os.path.join(QDIR, f"{name}.txt"), "w") as fh:
+            fh.write("".join(x + "\n" for x in L))
+        return
     elif name == "icl_main":
         for seed in ICL_SEEDS:
             for m, layout in ICL_VARIANTS:
