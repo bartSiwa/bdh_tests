@@ -1,0 +1,393 @@
+<meta charset="utf-8">
+<title>Uczenie z kontekstu</title>
+<meta name="claude:search" content="Interaktywna strona o uczeniu z kontekstu (in-context learning) w modelu BDH. Plansza 841 zadań arytmetyki modulo pokazuje, jak kolejne przykłady eliminują hipotezy; przełączniki odpowiadają testom: kontekst czysty, zaszumiony, nieseryjny, rozkład Zipfa, ablacja pamięci. Pod spodem opis eksperymentów na Omniglot i arytmetyce modulo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a lab notebook for one question, where does the answer come from
+   IDEA a detective's elimination board: every example in the context crosses out the rules it contradicts
+   PICTURE the 29 x 29 board of all tasks (a, b); lit cells are the rules still possible, the true one outlined
+   COLOUR stone ground, black ink, brick for evidence from the context, slate blue for knowledge in the weights
+   TYPE Schibsted Grotesk throughout
+   LAYOUT laptop: controls and the sequence on the left, the board and the two answers on the right; phone: title, board, answers, controls */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211f1c);--ink:light-dark(#141210,#efeae3);--mut:light-dark(#5d5750,#aaa197);--line:light-dark(#cfc9c1,#3a3631);--ctx:light-dark(#c8371e,#ff7a5c);--w:light-dark(#2f5d8a,#7fb0e0);--ok:light-dark(#1f7a3f,#6fd69a);--dim:light-dark(#d9d4cd,#2b2824)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font-size:clamp(32px,4.2vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px;font-weight:700}
+p{margin:0 0 10px;max-width:70ch}
+.lead{font-size:18px;color:var(--mut);max-width:68ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.lab{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:16px;margin-top:14px}
+.ctl{display:grid;gap:12px}
+.ctl label.t{font-weight:500;display:block;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{font:500 15px "Schibsted Grotesk",sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.main{background:var(--ctx);border-color:var(--ctx);color:#fff}
+.seg button:hover,.btn:hover{border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:min(100%,260px);accent-color:var(--ctx)}
+.hint{color:var(--mut);font-size:14px}
+.seq{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ex{font:14px ui-monospace,Menlo,monospace;padding:4px 7px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
+.ex.bad{border-style:dashed;color:var(--mut);text-decoration:line-through}
+.ex.q{border-color:var(--ink);font-weight:700}
+.boardwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fig{position:relative;aspect-ratio:1/1;width:100%;max-width:560px;margin:0 auto}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ans{border:1px solid var(--line);border-radius:10px;padding:10px}
+.ans .k{font-size:14px;color:var(--mut)}
+.ans .v{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.ans .s{font-size:14px;color:var(--mut)}
+.ans.ctx .v{color:var(--ctx)}.ans.w .v{color:var(--w)}.ans.tr .v{color:var(--ink)}
+.verdict{font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.status{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-bottom:6px}
+.status.done{border-color:var(--ok);color:var(--ok)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mut)}
+a{color:var(--ctx)}
+.olab{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:16px;margin-top:14px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tile{position:relative;width:var(--ts,52px);height:calc(var(--ts,52px) + 18px);border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.tile .im{width:var(--ts,52px);height:var(--ts,52px);background-repeat:no-repeat}
+.tile .lb{position:absolute;left:0;right:0;bottom:0;height:18px;font:700 13px "Schibsted Grotesk",sans-serif;text-align:center;line-height:18px;color:#141210;background:#efebe6}
+.tile.hot{outline:3px solid var(--ctx);outline-offset:-1px}
+.qbox{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.qtile{--ts:104px}
+.guess{display:flex;flex-wrap:wrap;gap:6px}
+.guess button{font:700 15px "Schibsted Grotesk",sans-serif;min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.guess button.right{background:var(--ok);border-color:var(--ok);color:#fff}
+.guess button.wrong{background:var(--ctx);border-color:var(--ctx);color:#fff}
+.tokens{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.tok{font:12px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:4px;border:1px solid var(--line);color:var(--mut)}
+.tok.l{color:var(--ink)}.tok.q{border-color:var(--ink);color:var(--ink)}
+.meas td.na{color:var(--mut)}
+@media(max-width:880px){.olab{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:880px){.lab{grid-template-columns:minmax(0,1fr)}.boardwrap{order:-1}.cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.answers{grid-template-columns:minmax(0,1fr)}.ans .v{font-size:28px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band">
+  <h1>Uczenie z kontekstu</h1>
+  <p class="lead">Skąd model bierze odpowiedź: z przykładów, które właśnie dostał, czy z tego, co zapamiętał w wagach? Na planszy niżej widać, jak przykłady w kontekście wykluczają kolejne reguły, i co w tym czasie podpowiadają wagi.</p>
+
+  <div class="lab">
+    <div class="panel ctl">
+      <div><h2>Laboratorium: arytmetyka modulo 29</h2>
+        <p class="hint">Zadanie to reguła z = a·x + b·y mod 29, wszystkich jest 841. Model dostaje przykłady (x, y → z) jednego, nieznanego mu zadania i ma podać z dla zapytania. Tak samo wyglądają sekwencje w naszym eksperymencie E2 i E3.</p></div>
+      <div><label class="t">Kontekst</label>
+        <div class="seg" id="ctx" role="group" aria-label="Rodzaj kontekstu">
+          <button data-v="pure" aria-pressed="true">czysty</button><button data-v="noisy" aria-pressed="false">zaszumiony (30%)</button><button data-v="nonbursty" aria-pressed="false">nieseryjny</button></div></div>
+      <div><label class="t">Częstość zadań w treningu</label>
+        <div class="seg" id="freq" role="group" aria-label="Częstość zadań">
+          <button data-v="uniform" aria-pressed="false">równomierna</button><button data-v="zipf" aria-pressed="true">Zipf (kilka częstych)</button></div></div>
+      <div><label class="t">Zadanie zapytania</label>
+        <div class="seg" id="task" role="group" aria-label="Rodzaj zadania">
+          <button data-v="frequent" aria-pressed="true">częste</button><button data-v="rare" aria-pressed="false">rzadkie</button><button data-v="new" aria-pressed="false">nowe (spoza treningu)</button></div></div>
+      <div><label class="t">Pamięć kontekstu</label>
+        <div class="seg" id="abl" role="group" aria-label="Ablacja">
+          <button data-v="on" aria-pressed="true">włączona</button><button data-v="off" aria-pressed="false">wyłączona (ablacja)</button></div></div>
+      <div><label class="t" for="k">Przykłady w kontekście: <b id="kv">1</b></label>
+        <div class="row"><input type="range" id="k" min="0" max="12" value="1"><button class="btn" id="next">+1 przykład</button><button class="btn main" id="new">Nowa sekwencja</button></div></div>
+      <div><label class="t">Sekwencja</label><div class="seq" id="seq"></div>
+        <p class="hint" id="seqnote"></p></div>
+    </div>
+
+    <div class="panel boardwrap">
+      <div class="fig"><canvas id="board" role="img" aria-label="Plansza 29 na 29 wszystkich zadań; podświetlone są zadania zgodne z kontekstem"></canvas></div>
+      <div class="legend"><span><span class="sw" style="background:var(--ctx)"></span>reguły zgodne z kontekstem</span><span><span class="sw" style="background:var(--w)"></span>zadania znane z treningu (większe = częstsze)</span><span><span class="sw" style="border:2px solid var(--ink)"></span>prawdziwe zadanie</span><span>wiersze: a, kolumny: b</span></div>
+      <div class="answers">
+        <div class="ans ctx"><div class="k">z kontekstu</div><div class="v" id="aCtx">—</div><div class="s" id="sCtx"></div></div>
+        <div class="ans w"><div class="k">z wag</div><div class="v" id="aW">—</div><div class="s" id="sW"></div></div>
+        <div class="ans tr"><div class="k">prawidłowo</div><div class="v" id="aT">—</div><div class="s" id="sT"></div></div>
+      </div>
+      <p class="verdict" id="verdict"></p>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:8px">Model w laboratorium jest idealizowany: „z kontekstu” wybiera regułę zgodną z największą liczbą przykładów, „z wag” zna tylko to, jak często w treningu występowały zadania (128 znanych zadań, przy Zipfie z wykładnikiem 1,5). Prawdziwe modele uczą się obu rzeczy w przybliżeniu; nasze testy mierzą, w jakim stopniu.</p>
+</div>
+
+<div class="band">
+  <h2>Laboratorium: epizod Omniglota</h2>
+  <p class="hint">Rysunki ręcznie pisanych znaków z 20 alfabetów, których modele nie widziały w treningu (40 znaków po 11 rysunków różnych osób). W każdym epizodzie znaki dostają nowe, losowe etykiety A–T, więc etykieta nic nie znaczy poza epizodem: odpowiedź jest tylko w kontekście. Spróbuj sam, a potem zobacz, gdzie spojrzałaby pamięć.</p>
+  <div class="olab">
+    <div class="panel ctl">
+      <div><label class="t">Klasy w epizodzie (N)</label><div class="seg" id="oN" role="group" aria-label="Liczba klas">
+        <button data-v="2" aria-pressed="false">2</button><button data-v="5" aria-pressed="true">5</button><button data-v="10" aria-pressed="false">10</button><button data-v="20" aria-pressed="false">20</button></div></div>
+      <div><label class="t">Przykłady na klasę (K)</label><div class="seg" id="oK" role="group" aria-label="Liczba przykładów">
+        <button data-v="1" aria-pressed="true">1</button><button data-v="3" aria-pressed="false">3</button><button data-v="5" aria-pressed="false">5</button><button data-v="10" aria-pressed="false">10</button></div></div>
+      <div><label class="t">Układ tokenów</label><div class="seg" id="oL" role="group" aria-label="Układ tokenów">
+        <button data-v="pair" aria-pressed="true">osobne tokeny</button><button data-v="fused" aria-pressed="false">1 token na przykład</button></div></div>
+      <div><label class="t">Pamięć kontekstu</label><div class="seg" id="oA" role="group" aria-label="Ablacja">
+        <button data-v="on" aria-pressed="true">włączona</button><button data-v="off" aria-pressed="false">wyłączona (ablacja)</button></div></div>
+      <div class="row"><button class="btn main" id="oNew">Nowy epizod</button><span class="hint" id="oScore">Twój wynik: 0 z 0</span></div>
+      <div><label class="t">Sekwencja, którą dostaje model</label><div class="tokens" id="oTok"></div><p class="hint" id="oTokNote"></p></div>
+      <div><label class="t">Zmierzona trafność dla tego N i K (alfabety testowe, 3 ziarna)</label>
+        <div class="tbl"><table class="meas"><tbody id="oMeas"></tbody></table></div></div>
+    </div>
+    <div class="panel">
+      <label class="t">Kontekst: rysunki z etykietami (w kolejności z sekwencji)</label>
+      <div class="tiles" id="oCtx"></div>
+      <div class="qbox" style="margin-top:14px">
+        <div><label class="t">Zapytanie: nowy rysunek</label><div class="tile qtile"><div class="im" id="oQ"></div><div class="lb" id="oQl">?</div></div></div>
+        <div style="flex:1 1 220px"><label class="t">Twoja odpowiedź</label><div class="guess" id="oG"></div>
+          <p class="verdict" id="oV" style="margin-top:8px"></p></div>
+      </div>
+      <p class="hint" id="oMem"></p>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:8px">„Gdzie spojrzałaby pamięć” to przybliżenie: podobieństwo rozmytych pikseli zapytania do każdego rysunku w kontekście, a nie wyuczony model. Pokazuje ideę odczytu z pamięci: zapytanie trafia w najbardziej podobne przykłady i zabiera ich etykietę. Takie porównywanie pikseli trafia w ok. 65% epizodów z 5 klasami i 1 przykładem (sprawdziliśmy na tych 40 znakach); modele z wyuczonym koderem obrazu trafiają w 96–98% (tabela obok). Różnica to zasługa wyuczonych cech, a mechanizm odczytu jest ten sam.</p>
+</div>
+
+<div class="band">
+  <h2>Jak to mierzymy</h2>
+  <div class="cards">
+    <div class="panel"><h3>Zwykła trafność</h3><p>Kontekst pasuje do zapytania. Dobry wynik nie mówi, skąd wziął się trafny strzał: z kontekstu czy z wag.</p></div>
+    <div class="panel"><h3>Sonda: kontekst z innych zadań</h3><p>Zapytanie ze znanego zadania, ale wszystkie przykłady z innych. Trafność powyżej 1/29 ≈ 3,4% to wiedza z wag. Mierzymy osobno dla par z treningu i odłożonych oraz dla częstych i rzadkich zadań (jak Chan i in., 2022). W laboratorium: kontekst „nieseryjny”.</p></div>
+    <div class="panel"><h3>Ablacja pamięci</h3><p>Wyłączamy czytanie kontekstu: w BDH odczyt z synaps ρ zwraca zero, w GPT-2 każdy token widzi tylko siebie. Co zostaje, pochodzi z wag. Różnica do zwykłej trafności to wkład kontekstu. W laboratorium: „pamięć wyłączona”.</p></div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>Eksperymenty</h2>
+  <div class="cards">
+    <div class="panel"><span class="status done">zakończony</span><h3>Omniglot: rysunki znaków</h3><p>Pary „rysunek → etykieta” ze znaków, których model nie widział, etykiety losowe w każdym epizodzie. BDH, GPT-2 (z RoPE) i ProtoNet, dwa układy tokenów, 3 ziarna.</p></div>
+    <div class="panel"><span class="status">w toku</span><h3>Arytmetyka modulo: grokking i ICL</h3><p>E1: klasyczny grokking na (x + y) mod 97. E2: zadania a·x + b·y mod 29 (He i in., 2024), 16, 64 lub 256 zadań w treningu, 2 i 4 warstwy: czy ICL na nowych zadaniach przychodzi po grokkingu na znanych.</p></div>
+    <div class="panel"><span class="status">w toku</span><h3>Rozkład danych</h3><p>E3: 128 zadań, częstość równomierna albo Zipfa, kontekst czysty, zaszumiony albo nieseryjny (Chan i in., 2022). Sonda i ablacja pokażą, ile model wie z wag, a ile z kontekstu.</p></div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>Omniglot: oba modele uczą się z kontekstu, BDH słabnie w długim</h2>
+  <div class="tbl panel"><table>
+    <thead><tr><th>Trafność na nowych alfabetach, %</th><th>ProtoNet</th><th>BDH, 1 token</th><th>GPT-2, 1 token</th><th>BDH, osobne</th><th>GPT-2, osobne</th></tr></thead>
+    <tbody>
+      <tr><td>5 klas, 1 przykład</td><td>97,9</td><td>98,3</td><td>98,2</td><td>95,5</td><td>96,5</td></tr>
+      <tr><td>20 klas, 1 przykład (poza treningiem)</td><td>93,5</td><td>91,3</td><td>92,8</td><td>85,4</td><td>89,5</td></tr>
+      <tr><td>20 klas, 10 przykładów (najdłużej)</td><td>98,7</td><td>95,0</td><td>92,7</td><td>61,4</td><td>86,5</td></tr>
+      <tr><td>bez pamięci kontekstu (ablacja)</td><td>—</td><td>4,8</td><td>4,8</td><td>5,1</td><td>5,2</td></tr>
+    </tbody></table></div>
+  <p class="hint" style="margin-top:8px">Średnie z 3 ziaren. Pełne wyniki i wykresy: <a href="https://claude.ai/artifact/VYogXy2jM1rbuomwXsczxq">raport z wykresami</a>; mechanizm krok po kroku: <a href="https://claude.ai/artifact/DXrXNPcFsmZE1MpRpC9Cgh">BDH krok po kroku</a>; teoria: <a href="https://claude.ai/artifact/6D8AVLr6tjXfop7WuEyi6R">jak działa BDH</a>, rozdział 7.</p>
+</div>
+
+<script>
+{
+const P = 29, NKNOWN = 128, ZIPF = 1.5;
+const $ = (id) => document.getElementById(id);
+let seed = 12345;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const ri = (n) => Math.floor(rnd() * n);
+// a fixed random order of the 841 tasks; the first 128 are "known from training", rank = frequency order
+const all = []; for (let a = 0; a < P; a++) for (let b = 0; b < P; b++) all.push([a, b]);  // index = a*P + b (the board)
+const order = all.slice();
+for (let i = order.length - 1; i > 0; i--) { const j = ri(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+const known = order.slice(0, NKNOWN), unknown = order.slice(NKNOWN);
+const key = (t) => t[0] * P + t[1];
+const rank = new Map(known.map((t, i) => [key(t), i]));
+const S = {ctx: "pure", freq: "zipf", task: "frequent", abl: "on", k: 1, seq: [], target: null, query: null};
+const f = (t, x, y) => (t[0] * x + t[1] * y) % P;
+function weights() { return known.map((_, i) => S.freq === "zipf" ? 1 / Math.pow(i + 1, ZIPF) : 1); }
+
+function newSeq() {
+  const ts = S.task === "frequent" ? known.slice(0, Math.max(1, NKNOWN / 10)) : S.task === "rare" ? known.slice(NKNOWN / 10) : unknown;
+  S.target = ts[ri(ts.length)];
+  S.seq = [];
+  for (let i = 0; i < 12; i++) {
+    const x = ri(P), y = ri(P);
+    let t = S.target, bad = false;
+    if (S.ctx === "nonbursty" || (S.ctx === "noisy" && rnd() < 0.3)) { do { t = known[ri(NKNOWN)]; } while (key(t) === key(S.target)); bad = true; }
+    S.seq.push({x, y, z: f(t, x, y), bad});
+  }
+  S.query = {x: ri(P), y: ri(P)};
+  S.query.z = f(S.target, S.query.x, S.query.y);
+  render();
+}
+
+function render() {
+  $("kv").textContent = S.k;
+  $("k").value = S.k;
+  const ctx = S.seq.slice(0, S.k);
+  $("seq").innerHTML = ctx.map((e) => `<span class="ex ${e.bad ? "bad" : ""}" title="${e.bad ? "przykład z innego zadania" : "przykład z zadania zapytania"}">${e.x}, ${e.y} → ${e.z}</span>`).join("") +
+    `<span class="ex q">${S.query.x}, ${S.query.y} → ?</span>`;
+  $("seqnote").textContent = S.ctx === "nonbursty" ? "Nieseryjny: wszystkie przykłady pochodzą z innych zadań niż zapytanie (przekreślone). Kontekst nic nie mówi o zadaniu zapytania." :
+    S.ctx === "noisy" ? "Zaszumiony: każdy przykład z prawdopodobieństwem 30% pochodzi z innego zadania (przekreślone)." : "Czysty: wszystkie przykłady z zadania zapytania.";
+  // evidence from the context: how many examples each task explains
+  const score = all.map((t) => ctx.reduce((s, e) => s + (f(t, e.x, e.y) === e.z ? 1 : 0), 0));
+  const best = Math.max(0, ...score);
+  const cands = all.filter((_, i) => score[i] === best);
+  // answer from the context: majority over the best-fitting rules
+  let aCtx = "—", sCtx = "pamięć wyłączona";
+  if (S.abl === "on") {
+    if (!ctx.length) { sCtx = "brak przykładów: każda z 841 reguł możliwa"; }
+    else {
+      const votes = new Array(P).fill(0); cands.forEach((t) => votes[f(t, S.query.x, S.query.y)]++);
+      const z = votes.indexOf(Math.max(...votes)); const share = votes[z] / cands.length;
+      aCtx = share > 0.5 ? String(z) : "?"; sCtx = `${cands.length} ${cands.length === 1 ? "reguła pasuje" : "reguł pasuje"} do ${best} z ${ctx.length} przykładów` + (share <= 0.5 ? ", odpowiedź niepewna" : "");
+    }
+  }
+  // answer from the weights: training frequency of known tasks, aggregated over their answers for this pair
+  const w = weights(), tot = w.reduce((s, v) => s + v, 0), pz = new Array(P).fill(0);
+  known.forEach((t, i) => { pz[f(t, S.query.x, S.query.y)] += w[i] / tot; });
+  const zW = pz.indexOf(Math.max(...pz));
+  $("aW").textContent = pz[zW] > 0.12 ? String(zW) : "?";
+  $("sW").textContent = pz[zW] > 0.12 ? `pewność ${Math.round(100 * pz[zW])}% (z częstości zadań)` : `najwyżej ${Math.round(100 * pz[zW])}%: wagi nie rozstrzygają`;
+  $("aCtx").textContent = aCtx; $("sCtx").textContent = sCtx;
+  $("aT").textContent = S.query.z;
+  const r = rank.get(key(S.target));
+  $("sT").textContent = `zadanie (${S.target[0]}, ${S.target[1]}): ` + (r === undefined ? "nowe" : `znane, ${r + 1}. pod względem częstości`);
+  const okC = aCtx === String(S.query.z), okW = $("aW").textContent === String(S.query.z);
+  $("verdict").textContent = okC && okW ? "Obie drogi dają poprawną odpowiedź: zwykła trafność nie powie, z której model skorzystał." :
+    okC ? "Poprawnie odpowiada tylko kontekst: to uczenie z kontekstu." : okW ? "Poprawnie odpowiadają tylko wagi: model zapamiętał to zadanie, bo było częste." :
+    "Ani kontekst, ani wagi nie dają poprawnej odpowiedzi: zostaje zgadywanie (1/29).";
+  draw(score, best, ctx.length);
+}
+
+const probe = document.createElement("span"); probe.hidden = true; document.body.appendChild(probe);
+function draw(score, best, n) {
+  const cv = $("board"), r = cv.getBoundingClientRect(), dp = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dp); cv.height = Math.round(r.height * dp);
+  const g = cv.getContext("2d"), W = cv.width, cs = W / (P + 1.2), o = cs * 1.1;
+  const col = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  g.clearRect(0, 0, W, W);
+  g.font = `${Math.max(10, cs * 0.45)}px Schibsted Grotesk, sans-serif`; g.fillStyle = col("--mut"); g.textAlign = "center"; g.textBaseline = "middle";
+  for (let i = 0; i < P; i += 7) { g.fillText(i, o + (i + 0.5) * cs, cs * 0.5); g.fillText(i, cs * 0.5, o + (i + 0.5) * cs); }
+  const w = weights(), wmax = w[0];
+  for (let a = 0; a < P; a++) for (let b = 0; b < P; b++) {
+    const i = a * P + b, x = o + b * cs, y = o + a * cs;
+    const lit = S.abl === "on" && n > 0 && score[i] === best;
+    g.fillStyle = lit ? col("--ctx") : col("--dim");
+    g.globalAlpha = lit ? 1 : 0.9;
+    g.fillRect(x + 0.6, y + 0.6, cs - 1.2, cs - 1.2);
+    const rk = rank.get(i);
+    if (rk !== undefined) { g.globalAlpha = 1; g.fillStyle = col("--w"); const rad = cs * (0.12 + 0.3 * Math.sqrt(w[rk] / wmax)); g.beginPath(); g.arc(x + cs / 2, y + cs / 2, rad, 0, 7); g.fill(); }
+  }
+  g.globalAlpha = 1; g.strokeStyle = col("--ink"); g.lineWidth = Math.max(2, cs * 0.12);
+  g.strokeRect(o + S.target[1] * cs, o + S.target[0] * cs, cs, cs);
+}
+
+for (const [id, k] of [["ctx", "ctx"], ["freq", "freq"], ["task", "task"], ["abl", "abl"]]) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    S[k] = b.dataset.v; if (k === "abl") render(); else newSeq();
+  });
+}
+$("k").addEventListener("input", (e) => { S.k = +e.target.value; render(); });
+$("next").onclick = () => { S.k = Math.min(12, S.k + 1); render(); };
+$("new").onclick = () => newSeq();
+const ro = new ResizeObserver(() => render()); ro.observe($("board").parentElement);
+newSeq();
+}
+</script>
+
+<img id="oSprite" src="omni_sprite.png" alt="" hidden>
+<script>
+{
+const META = {"tile": 40, "draw": 11, "chars": ["Angelic", "Angelic", "Atemayar Qelisayer", "Atemayar Qelisayer", "Atlantean", "Atlantean", "Aurek-Besh", "Aurek-Besh", "Avesta", "Avesta", "Ge ez", "Ge ez", "Glagolitic", "Glagolitic", "Gurmukhi", "Gurmukhi", "Kannada", "Kannada", "Keble", "Keble", "Malayalam", "Malayalam", "Manipuri", "Manipuri", "Mongolian", "Mongolian", "Old Church Slavonic (Cyrillic)", "Old Church Slavonic (Cyrillic)", "Oriya", "Oriya", "Sylheti", "Sylheti", "Syriac (Serto)", "Syriac (Serto)", "Tengwar", "Tengwar", "Tibetan", "Tibetan", "ULOG", "ULOG"]}, GRID = {"5x1": {"ProtoNet": 97.87, "BDH (1 token)": 98.31, "GPT-2 (1 token)": 98.19, "BDH (osobne tokeny)": 95.46, "GPT-2 (osobne tokeny)": 96.46}, "5x3": {"ProtoNet": 99.25, "BDH (1 token)": 99.36, "GPT-2 (1 token)": 99.31, "BDH (osobne tokeny)": 97.8, "GPT-2 (osobne tokeny)": 98.41}, "5x5": {"ProtoNet": 99.42, "BDH (1 token)": 99.46, "GPT-2 (1 token)": 99.34, "BDH (osobne tokeny)": 97.93, "GPT-2 (osobne tokeny)": 98.73}, "10x1": {"ProtoNet": 95.99, "BDH (1 token)": 96.31, "GPT-2 (1 token)": 96.36, "BDH (osobne tokeny)": 91.29, "GPT-2 (osobne tokeny)": 93.51}, "10x3": {"ProtoNet": 98.64, "BDH (1 token)": 98.47, "GPT-2 (1 token)": 98.49, "BDH (osobne tokeny)": 95.23, "GPT-2 (osobne tokeny)": 96.7}, "10x5": {"ProtoNet": 99.0, "BDH (1 token)": 98.74, "GPT-2 (1 token)": 98.84, "BDH (osobne tokeny)": 95.04, "GPT-2 (osobne tokeny)": 96.73}, "15x1": {"ProtoNet": 94.33, "BDH (1 token)": 94.01, "GPT-2 (1 token)": 94.56, "BDH (osobne tokeny)": 87.46, "GPT-2 (osobne tokeny)": 90.95}, "15x5": {"ProtoNet": 98.3, "BDH (1 token)": 97.18, "GPT-2 (1 token)": 97.13, "BDH (osobne tokeny)": 84.57, "GPT-2 (osobne tokeny)": 93.87}, "20x1": {"ProtoNet": 93.53, "BDH (1 token)": 91.3, "GPT-2 (1 token)": 92.83, "BDH (osobne tokeny)": 85.35, "GPT-2 (osobne tokeny)": 89.51}, "20x5": {"ProtoNet": 98.45, "BDH (1 token)": 95.02, "GPT-2 (1 token)": 94.19, "BDH (osobne tokeny)": 73.89, "GPT-2 (osobne tokeny)": 89.51}, "5x7": {"ProtoNet": 99.59, "BDH (1 token)": 99.54, "GPT-2 (1 token)": 99.56, "BDH (osobne tokeny)": 98.07, "GPT-2 (osobne tokeny)": 98.97}, "5x10": {"ProtoNet": 99.49, "BDH (1 token)": 99.53, "GPT-2 (1 token)": 99.5, "BDH (osobne tokeny)": 96.42, "GPT-2 (osobne tokeny)": 98.76}, "20x10": {"ProtoNet": 98.67, "BDH (1 token)": 95.02, "GPT-2 (1 token)": 92.66, "BDH (osobne tokeny)": 61.37, "GPT-2 (osobne tokeny)": 86.47}};
+const MODELS = ["ProtoNet", "BDH (1 token)", "GPT-2 (1 token)", "BDH (osobne tokeny)", "GPT-2 (osobne tokeny)"];
+const $ = (id) => document.getElementById(id);
+const T = META.tile, ND = META.draw, NC = META.chars.length, LAB = "ABCDEFGHIJKLMNOPQRST".split("");
+const O = {N: 5, K: 1, L: "pair", A: "on", ep: null, ok: 0, n: 0, answered: false};
+let feats = null;
+const ri = (n) => Math.floor(Math.random() * n);
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function img(el, c, d, size) {
+  el.style.backgroundImage = "url(omni_sprite.png)";
+  el.style.backgroundSize = `${ND * size}px ${NC * size}px`;
+  el.style.backgroundPosition = `-${d * size}px -${c * size}px`;
+}
+function features() {  // blurred, centred pixel vectors (10 x 10) for every drawing
+  const im = $("oSprite"), cv = document.createElement("canvas"); cv.width = ND * T; cv.height = NC * T;
+  const g = cv.getContext("2d"); g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, cv.width, cv.height).data;
+  const B = 10, s = T / B, F = [];
+  for (let c = 0; c < NC; c++) for (let d = 0; d < ND; d++) {
+    const v = new Float32Array(B * B);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) v[Math.floor(y / s) * B + Math.floor(x / s)] += (255 - px[((c * T + y) * cv.width + d * T + x) * 4]) / 255;
+    F.push(v);
+  }
+  const mean = new Float32Array(B * B); F.forEach((v) => v.forEach((a, i) => { mean[i] += a / F.length; }));
+  F.forEach((v) => { let n = 0; v.forEach((a, i) => { v[i] = a - mean[i]; n += v[i] ** 2; }); n = Math.sqrt(n) || 1; v.forEach((a, i) => { v[i] = a / n; }); });
+  return F;
+}
+function newEp() {
+  const chars = shuffle([...Array(NC).keys()]).slice(0, O.N), labels = shuffle(LAB.slice()).slice(0, O.N);
+  const ctx = [];
+  chars.forEach((c, i) => { const ds = shuffle([...Array(ND).keys()]); ds.slice(0, O.K).forEach((d) => ctx.push({c, d, l: labels[i]})); chars[i] = {c, l: labels[i], q: ds[O.K]}; });
+  shuffle(ctx);
+  const qi = ri(O.N);
+  O.ep = {ctx, chars, q: chars[qi]}; O.answered = false;
+  render();
+}
+function render() {
+  const ep = O.ep, size = O.N * O.K > 40 ? 40 : 52;
+  // context tiles
+  const box = $("oCtx"); box.innerHTML = ""; box.style.setProperty("--ts", size + "px");
+  const sims = feats && O.A === "on" ? ep.ctx.map((e) => { const a = feats[e.c * ND + e.d], b = feats[ep.q.c * ND + ep.q.q]; let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }) : null;
+  const top = sims ? sims.map((s, i) => [s, i]).sort((x, y) => y[0] - x[0]).slice(0, Math.max(1, O.K)).map((x) => x[1]) : [];
+  ep.ctx.forEach((e, i) => {
+    const t = document.createElement("div"); t.className = "tile" + (O.answered && top.includes(i) ? " hot" : "");
+    const im = document.createElement("div"); im.className = "im"; img(im, e.c, e.d, size); t.appendChild(im);
+    const lb = document.createElement("div"); lb.className = "lb"; lb.textContent = e.l; t.appendChild(lb); box.appendChild(t);
+  });
+  img($("oQ"), ep.q.c, ep.q.q, 104);
+  $("oQl").textContent = O.answered ? ep.q.l : "?";
+  // guess buttons
+  const G = $("oG"); G.innerHTML = "";
+  ep.chars.map((c) => c.l).sort().forEach((l) => {
+    const b = document.createElement("button"); b.textContent = l;
+    if (O.answered && l === ep.q.l) b.className = "right";
+    if (O.answered && l === O.my && l !== ep.q.l) b.className = "wrong";
+    b.onclick = () => { if (O.answered) return; O.my = l; O.answered = true; O.n++; if (l === ep.q.l) O.ok++; render(); };
+    G.appendChild(b);
+  });
+  $("oScore").textContent = `Twój wynik: ${O.ok} z ${O.n}`;
+  // what the memory would do
+  let mem;
+  if (O.A === "off") mem = "Pamięć wyłączona: model nie widzi kontekstu i zgaduje jedną z 20 etykiet (ok. 5%, tyle zmierzyliśmy w ablacji).";
+  else if (!feats) mem = "";
+  else {
+    const vote = {}; top.forEach((i) => { vote[ep.ctx[i].l] = (vote[ep.ctx[i].l] || 0) + Math.max(0, sims[i]); });
+    const pick = Object.keys(vote).sort((a, b) => vote[b] - vote[a])[0];
+    mem = O.answered ? `Pamięć (przybliżenie) najmocniej dopasowała ${top.length === 1 ? "obrazek obwiedziony" : "obwiedzione obrazki"} na czerwono i odpowiedziałaby „${pick}”: ${pick === ep.q.l ? "trafnie" : "błędnie"}.` : "Wybierz etykietę, a pokażę, które przykłady dopasowałaby pamięć.";
+  }
+  $("oV").textContent = O.answered ? (O.my === ep.q.l ? "Dobrze." : `Nie, to „${ep.q.l}”.`) : "";
+  $("oMem").textContent = mem;
+  // tokens
+  const toks = [];
+  ep.ctx.forEach((e) => { if (O.L === "pair") { toks.push(["obraz", ""]); toks.push([e.l, "l"]); } else toks.push(["obraz+" + e.l, "l"]); });
+  toks.push(["obraz ?", "q"]);
+  const show = toks.length > 41 ? toks.slice(0, 20).concat([["…", ""]], toks.slice(-20)) : toks;
+  $("oTok").innerHTML = show.map(([t, c]) => `<span class="tok ${c}">${t}</span>`).join("");
+  const n = toks.length, maxTrain = O.L === "pair" ? 101 : 60;
+  $("oTokNote").textContent = `${n} tokenów; w treningu najdłuższa sekwencja miała ${maxTrain}.` + (n > maxTrain ? " Ten epizod jest dłuższy niż wszystko, co model widział w treningu." : "");
+  // measured accuracy
+  const m = GRID[`${O.N}x${O.K}`];
+  $("oMeas").innerHTML = MODELS.map((k) => `<tr><td>${k}</td>${m && m[k] !== undefined ? `<td>${m[k].toFixed(1).replace(".", ",")}%</td>` : `<td class="na">nie mierzono</td>`}</tr>`).join("");
+}
+for (const [id, k] of [["oN", "N"], ["oK", "K"], ["oL", "L"], ["oA", "A"]]) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    O[k] = k === "N" || k === "K" ? +b.dataset.v : b.dataset.v;
+    if (k === "N" || k === "K") newEp(); else render();
+  });
+}
+$("oNew").onclick = newEp;
+const sp = $("oSprite");
+const ready = () => { try { feats = features(); } catch (err) { feats = null; } render(); };
+newEp();
+if (sp.complete && sp.naturalWidth) ready(); else sp.addEventListener("load", ready);
+}
+</script>
