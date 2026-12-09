@@ -805,7 +805,7 @@ x = self.ln(x + y)</pre>
         <li><b>Dwuetapowe wyszukiwanie powstaje w BDH później.</b> Przy osobnych tokenach BDH przez ok. 1500 kroków tylko zgaduje, a potem nagle zaczyna uczyć się z kontekstu (GPT-2 od kroku 500). To nagłe pojawienie się zdolności, ale nie grokking: trening i walidacja rosną razem.</li>
         <li><b>Długi kontekst znów jest słabością.</b> Przy 20 klasach × 10 przykładów (401 tokenów, 4× dłużej niż w treningu) trafność BDH z osobnymi tokenami spada z każdym kolejnym przykładem w kontekście (z 82% do 64%), a GPT-2 trzyma ok. 87%. To ten sam objaw co przy tekście: publiczny kod nie tłumi starych synaps, więc ρ się zaszumia.</li>
         <li><b>ICL nie zanika</b> przy dłuższym treningu: trafność rośnie do końca 30 tys. kroków we wszystkich 15 przebiegach.</li>
-        <li><b>Zastrzeżenie:</b> dla BDH z osobnymi tokenami najlepszy learning rate (0,0005) wypadł na dolnym brzegu siatki, więc ten wariant mógł być niedostrojony; sprawdzenie mniejszych wartości trwa.</li>
+        <li><b>Dobór learning rate jest pewny:</b> dla BDH z osobnymi tokenami sprawdziliśmy 6 wartości od 0,000125 do 0,004; najlepsze 0,0005 leży w środku zakresu (mniejsze opóźniają pojawienie się ICL, większe destabilizują trening), więc przewaga GPT-2 w tym układzie nie wynika ze złych ustawień.</li>
       </ul>
     </div>
   </section>

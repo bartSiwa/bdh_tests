@@ -100,7 +100,7 @@
         <div class="tbl"><table data-source="icl_meta" data-row-key="model">
           <thead><tr><th data-field="model">Model</th><th data-field="lr">lr</th><th data-field="train_min">Trening, min</th><th data-field="peak_mem_gb">Pamięć GPU, GB</th><th data-field="ablation_acc_5w1s">Bez pamięci, %</th></tr></thead>
           <tbody data-draw="icl-meta"></tbody></table></div>
-        <p class="muted">„Bez pamięci”: BDH z wyzerowanym odczytem z synaps ρ, GPT-2 bez uwagi, 5-way 1-shot. Wszystkie spadają do ok. 5%, czyli zgadywania wśród 20 etykiet. Najlepszy learning rate BDH z osobnymi tokenami leżał na dolnym brzegu siatki; sprawdzenie mniejszych wartości trwa.</p></div>
+        <p class="muted">„Bez pamięci”: BDH z wyzerowanym odczytem z synaps ρ, GPT-2 bez uwagi, 5-way 1-shot. Wszystkie spadają do ok. 5%, czyli zgadywania wśród 20 etykiet. Learning rate każdego wariantu dobrany na zbiorze walidacyjnym; dla BDH z osobnymi tokenami sprawdzono też mniejsze wartości (0,00025 i 0,000125), które wypadły gorzej, więc 0,0005 jest najlepsze w środku zakresu.</p></div>
     </div>
     <div class="card" id="icl-table"><h3>Wszystkie warunki: trafność na alfabetach testowych, %</h3>
       <div class="tbl"><table data-source="icl_grid">
