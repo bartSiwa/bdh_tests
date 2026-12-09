@@ -1,0 +1,6 @@
+model,seeds,lr,train_min,peak_mem_gb,ablation_acc_5w1s
+ProtoNet,3,0.004,15.8,3.0,
+BDH (1 token),3,0.002,51.1,6.0,4.8
+GPT-2 (1 token),3,0.001,36.2,3.5,4.8
+BDH (osobne tokeny),3,0.0005,52.4,6.8,5.1
+GPT-2 (osobne tokeny),3,0.001,28.0,3.0,5.2

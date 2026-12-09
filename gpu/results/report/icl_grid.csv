@@ -1,0 +1,66 @@
+model,condition,n_way,k_shot,in_training_range,acc,acc_std
+ProtoNet,5×1,5,1,1,97.87,0.25
+ProtoNet,5×3,5,3,1,99.25,0.09
+ProtoNet,5×5,5,5,1,99.42,0.03
+ProtoNet,10×1,10,1,1,95.99,0.18
+ProtoNet,10×3,10,3,1,98.64,0.12
+ProtoNet,10×5,10,5,1,99.0,0.04
+ProtoNet,15×1,15,1,0,94.33,0.18
+ProtoNet,15×5,15,5,0,98.3,0.16
+ProtoNet,20×1,20,1,0,93.53,0.35
+ProtoNet,20×5,20,5,0,98.45,0.06
+ProtoNet,5×7,5,7,0,99.59,0.03
+ProtoNet,5×10,5,10,0,99.49,0.07
+ProtoNet,20×10,20,10,0,98.67,0.13
+BDH (1 token),5×1,5,1,1,98.31,0.25
+BDH (1 token),5×3,5,3,1,99.36,0.09
+BDH (1 token),5×5,5,5,1,99.46,0.09
+BDH (1 token),10×1,10,1,1,96.31,0.46
+BDH (1 token),10×3,10,3,1,98.47,0.23
+BDH (1 token),10×5,10,5,1,98.74,0.28
+BDH (1 token),15×1,15,1,0,94.01,0.73
+BDH (1 token),15×5,15,5,0,97.18,0.67
+BDH (1 token),20×1,20,1,0,91.3,1.21
+BDH (1 token),20×5,20,5,0,95.02,1.07
+BDH (1 token),5×7,5,7,0,99.54,0.08
+BDH (1 token),5×10,5,10,0,99.53,0.06
+BDH (1 token),20×10,20,10,0,95.02,0.96
+GPT-2 (1 token),5×1,5,1,1,98.19,0.05
+GPT-2 (1 token),5×3,5,3,1,99.31,0.08
+GPT-2 (1 token),5×5,5,5,1,99.34,0.01
+GPT-2 (1 token),10×1,10,1,1,96.36,0.12
+GPT-2 (1 token),10×3,10,3,1,98.49,0.04
+GPT-2 (1 token),10×5,10,5,1,98.84,0.05
+GPT-2 (1 token),15×1,15,1,0,94.56,0.09
+GPT-2 (1 token),15×5,15,5,0,97.13,0.23
+GPT-2 (1 token),20×1,20,1,0,92.83,0.17
+GPT-2 (1 token),20×5,20,5,0,94.19,0.33
+GPT-2 (1 token),5×7,5,7,0,99.56,0.01
+GPT-2 (1 token),5×10,5,10,0,99.5,0.03
+GPT-2 (1 token),20×10,20,10,0,92.66,0.45
+BDH (osobne tokeny),5×1,5,1,1,95.46,0.52
+BDH (osobne tokeny),5×3,5,3,1,97.8,0.37
+BDH (osobne tokeny),5×5,5,5,1,97.93,0.36
+BDH (osobne tokeny),10×1,10,1,1,91.29,0.68
+BDH (osobne tokeny),10×3,10,3,1,95.23,0.38
+BDH (osobne tokeny),10×5,10,5,1,95.04,0.63
+BDH (osobne tokeny),15×1,15,1,0,87.46,0.55
+BDH (osobne tokeny),15×5,15,5,0,84.57,2.87
+BDH (osobne tokeny),20×1,20,1,0,85.35,0.74
+BDH (osobne tokeny),20×5,20,5,0,73.89,7.83
+BDH (osobne tokeny),5×7,5,7,0,98.07,0.38
+BDH (osobne tokeny),5×10,5,10,0,96.42,1.28
+BDH (osobne tokeny),20×10,20,10,0,61.37,13.97
+GPT-2 (osobne tokeny),5×1,5,1,1,96.46,0.13
+GPT-2 (osobne tokeny),5×3,5,3,1,98.41,0.12
+GPT-2 (osobne tokeny),5×5,5,5,1,98.73,0.17
+GPT-2 (osobne tokeny),10×1,10,1,1,93.51,0.13
+GPT-2 (osobne tokeny),10×3,10,3,1,96.7,0.26
+GPT-2 (osobne tokeny),10×5,10,5,1,96.73,0.2
+GPT-2 (osobne tokeny),15×1,15,1,0,90.95,0.54
+GPT-2 (osobne tokeny),15×5,15,5,0,93.87,0.27
+GPT-2 (osobne tokeny),20×1,20,1,0,89.51,0.74
+GPT-2 (osobne tokeny),20×5,20,5,0,89.51,0.06
+GPT-2 (osobne tokeny),5×7,5,7,0,98.97,0.22
+GPT-2 (osobne tokeny),5×10,5,10,0,98.76,0.1
+GPT-2 (osobne tokeny),20×10,20,10,0,86.47,0.7

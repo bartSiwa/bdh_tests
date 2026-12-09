@@ -81,6 +81,34 @@
         <tbody data-draw="gpu-vision-table"></tbody></table></div></div>
   </section>
 
+  <section id="icl">
+    <h2>Uczenie z kontekstu na Omniglot: remis przy jednym tokenie na przykład, GPT-2 lepszy przy osobnych tokenach</h2>
+    <p>Model dostaje kilka par „rysunek znaku → etykieta” i ma podać etykietę nowego rysunku. Znaki testowe pochodzą z 20 alfabetów, których model nigdy nie widział, a etykiety są losowane od nowa w każdym epizodzie, więc jedynym źródłem odpowiedzi jest kontekst. Trening: od 2 do 10 klas, od 1 do 5 przykładów na klasę, 30 tys. kroków, 3 ziarna; ten sam koder obrazów (Conv-4) dla wszystkich. Dwa układy tokenów: „1 token” to obraz i etykieta w jednym tokenie, „osobne tokeny” to obraz, potem etykieta. GPT-2 koduje pozycję przez RoPE, tak jak BDH. ProtoNet to punkt odniesienia bez modelu sekwencyjnego.</p>
+    <div class="grid2">
+      <div class="card" id="icl-emerge-card"><h3>Przy osobnych tokenach BDH zaczyna uczyć się z kontekstu później</h3>
+        <div class="chart" data-draw="icl-emerge" data-source="icl_curves"></div>
+        <p class="muted">Trafność na znakach walidacyjnych (średnia z 5-way 1-shot, 5-way 5-shot, 10-way 1-shot), średnia z 3 ziaren, pierwsze 12 tys. kroków. Do końca treningu trafność już tylko rośnie: ICL nie zanika.</p></div>
+      <div class="card" id="icl-n20-card"><h3>Przy 20 klasach (2× więcej niż w treningu) BDH z osobnymi tokenami słabnie z każdym przykładem</h3>
+        <div class="chart" data-draw="icl-n20" data-source="icl_grid"></div>
+        <p class="muted">Trafność na alfabetach testowych przy 20 klasach w zależności od liczby przykładów na klasę. 10 przykładów to sekwencje 4× dłuższe niż w treningu (przy osobnych tokenach 401 tokenów).</p></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="icl-prior-card"><h3>W długim kontekście pamięć BDH się zaszumia</h3>
+        <div class="chart" data-draw="icl-prior" data-source="icl_prior"></div>
+        <p class="muted">Osobne tokeny, 20 klas × 10 przykładów: trafność dla obrazu, przed którym w kontekście było już k przykładów jego klasy. U BDH spada wraz z długością kontekstu, u GPT-2 prawie nie. To ten sam objaw co przy tekście: publiczny kod BDH nie tłumi starych synaps.</p></div>
+      <div class="card" id="icl-meta-card"><h3>Koszt i ablacja pamięci</h3>
+        <div class="tbl"><table data-source="icl_meta" data-row-key="model">
+          <thead><tr><th data-field="model">Model</th><th data-field="lr">lr</th><th data-field="train_min">Trening, min</th><th data-field="peak_mem_gb">Pamięć GPU, GB</th><th data-field="ablation_acc_5w1s">Bez pamięci, %</th></tr></thead>
+          <tbody data-draw="icl-meta"></tbody></table></div>
+        <p class="muted">„Bez pamięci”: BDH z wyzerowanym odczytem z synaps ρ, GPT-2 bez uwagi, 5-way 1-shot. Wszystkie spadają do ok. 5%, czyli zgadywania wśród 20 etykiet. Najlepszy learning rate BDH z osobnymi tokenami leżał na dolnym brzegu siatki; sprawdzenie mniejszych wartości trwa.</p></div>
+    </div>
+    <div class="card" id="icl-table"><h3>Wszystkie warunki: trafność na alfabetach testowych, %</h3>
+      <div class="tbl"><table data-source="icl_grid">
+        <thead><tr><th>Klasy × przykłady</th><th>Zakres</th><th>ProtoNet</th><th>BDH (1 token)</th><th>GPT-2 (1 token)</th><th>BDH (osobne tokeny)</th><th>GPT-2 (osobne tokeny)</th></tr></thead>
+        <tbody data-draw="icl-table"></tbody></table></div>
+      <p class="muted">5000 epizodów na warunek, średnia z 3 ziaren (± odchylenie, gdy przekracza 1 punkt). Wyróżnione kolorem: najlepszy model sekwencyjny w wierszu. Trening obejmował do 10 klas i do 5 przykładów na klasę.</p></div>
+  </section>
+
   <section id="what">
     <h2>Czym jest BDH</h2>
     <div class="grid2">
@@ -192,7 +220,7 @@
 
 <script>
 (function () {
-  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)', 'BDH Eq. (8)', 'ViT (czas BDH)', 'GPT-2 (czas BDH; lr 2·10⁻³)', 'GPT-2 (czas BDH; lr 4·10⁻³)'];
+  const ORDER = ['BDH', 'GPT-2', 'GPT-2 (czas BDH)', 'LSTM', 'BDH-Vision', 'ViT', 'BDH-Vision przyczynowy', 'tekst', 'obrazy', 'Stan BDH', 'KV cache GPT-2', 'Kod (bdh.py)', 'Praca, Eq. (8)', 'BDH Eq. (8)', 'ViT (czas BDH)', 'GPT-2 (czas BDH; lr 2·10⁻³)', 'GPT-2 (czas BDH; lr 4·10⁻³)', 'ProtoNet', 'BDH (1 token)', 'GPT-2 (1 token)', 'BDH (osobne tokeny)', 'GPT-2 (osobne tokeny)'];
   const color = (s) => dash.colors[Math.max(0, ORDER.indexOf(s)) % dash.colors.length];
   window.bdhColor = color;
   const fmt = d3.format(',');
@@ -368,6 +396,41 @@
   });
   gtable('gpu-text-table', 'gpu_text_final', [['model'], ['params_m', 2], ['steps', 0], ['train_min', 1], ['ktok_per_s', 0], ['lr'], ['test_bpb', 3], ['test_bpb_std', 3]], 'test_bpb', 6, true);
   gtable('gpu-vision-table', 'gpu_vision_final', [['model'], ['params_m', 2], ['epochs', 0], ['train_min', 1], ['img_per_s', 0], ['test_acc', 1], ['test_acc_std', 1]], 'test_acc', 5, false);
+  const ICLM = ['ProtoNet', 'BDH (1 token)', 'GPT-2 (1 token)', 'BDH (osobne tokeny)', 'GPT-2 (osobne tokeny)'];
+  dash.draw('icl-emerge', (el) => {
+    const d = dash.data('icl_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'step', 'val_acc'), {aria: 'Trafność ICL na walidacji w funkcji kroku treningu dla pięciu wariantów', xname: 'Krok', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 0), xfmt: (v) => v >= 1000 ? window.bdhNumPL(v / 1000, 0) + ' tys.' : window.bdhNumPL(v, 0)});
+  });
+  dash.draw('icl-n20', (el) => {
+    const d = dash.data('icl_grid'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data.filter((r) => +r.n_way === 20), 'model', 'k_shot', 'acc'), {aria: 'Trafność przy 20 klasach w zależności od liczby przykładów na klasę', xname: 'Przykłady na klasę', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 0)});
+  });
+  dash.draw('icl-prior', (el) => {
+    const d = dash.data('icl_prior'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data.filter((r) => r.condition === '20×10'), 'model', 'earlier_examples', 'acc'), {aria: 'Trafność w zależności od liczby wcześniejszych przykładów klasy, 20 klas po 10 przykładów', xname: 'Wcześniejsze przykłady klasy', yname: 'Trafność, %', yfmt: (v) => window.bdhNumPL(v, 0)});
+  });
+  dash.draw('icl-meta', (tb) => {
+    const d = dash.data('icl_meta'); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 5; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    d.data.forEach((r) => { const tr = tb.insertRow(); [r.model, r.lr, window.bdhNumPL(+r.train_min, 0), window.bdhNumPL(+r.peak_mem_gb, 1), r.ablation_acc_5w1s === '' ? '—' : window.bdhNumPL(+r.ablation_acc_5w1s, 1)].forEach((v) => { tr.insertCell().textContent = v; }); });
+  });
+  dash.draw('icl-table', (tb) => {
+    const d = dash.data('icl_grid'); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = 7; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    const conds = [...new Set(d.data.map((r) => r.condition))];
+    conds.forEach((c) => {
+      const rows = d.data.filter((r) => r.condition === c), tr = tb.insertRow();
+      tr.insertCell().textContent = c;
+      tr.insertCell().textContent = rows[0].in_training_range === '1' ? 'w treningu' : 'poza';
+      const best = Math.max(...rows.filter((r) => r.model !== 'ProtoNet').map((r) => +r.acc));
+      ICLM.forEach((m) => {
+        const r = rows.find((x) => x.model === m), cell = tr.insertCell();
+        if (!r) { cell.textContent = '—'; return; }
+        cell.textContent = window.bdhNumPL(+r.acc, 1) + (+r.acc_std > 1 ? ' ± ' + window.bdhNumPL(+r.acc_std, 1) : '');
+        if (m !== 'ProtoNet' && +r.acc === best) cell.className = 'good';
+      });
+    });
+  });
   dash.draw('v-bdh', one('lang_final', 'model=BDH', 'val_loss', 3));
   dash.draw('v-gpt', one('lang_final', 'model=GPT-2', 'val_loss', 3));
   dash.draw('v-gpteq', one('lang_final', 'model=GPT-2 (czas BDH)', 'val_loss', 3));

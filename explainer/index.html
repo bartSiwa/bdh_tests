@@ -178,7 +178,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1rem; font-size: var(--
     <span class="eyebrow">Baby Dragon Hatchling · Kosowski i in., 2025 · arXiv:2509.26507</span>
     <h1>Jak działa BDH</h1>
     <p class="lead">BDH to model językowy zbudowany jak sieć neuronów. Wiedzę z treningu trzyma w stałych połączeniach, a to, co właśnie przeczytał, zapisuje w <span class="y">synapsach</span>, które wzmacniają się, gdy dwa neurony zapalą się jeden po drugim.</p>
-    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Założenia</a><a href="#definicje">2. Od definicji do BDH</a><a href="#krok-po-kroku">3. Krok po kroku</a><a href="#zabawka">4. Synapsy w akcji</a><a href="#porownanie">5. Porównanie z RNN i Transformerem</a><a href="#matematyka">6. Matematyka i ReLU</a></nav>
+    <nav class="toc" aria-label="Spis treści"><a href="#koncepcja">1. Założenia</a><a href="#definicje">2. Od definicji do BDH</a><a href="#krok-po-kroku">3. Krok po kroku</a><a href="#zabawka">4. Synapsy w akcji</a><a href="#porownanie">5. Porównanie z RNN i Transformerem</a><a href="#matematyka">6. Matematyka i ReLU</a><a href="#icl">7. Uczenie z kontekstu</a></nav>
   </header>
 
   <!-- ===================== 1 ===================== -->
@@ -778,9 +778,42 @@ x = self.ln(x + y)</pre>
   </section>
 
 
+  <!-- ===================== 7 ===================== -->
+  <section class="chapter" id="icl">
+    <div class="chapter-head"><span class="eyebrow">Rozdział 7</span><h2>Uczenie z kontekstu: eksperyment na Omniglot</h2></div>
+    <div class="col">
+      <p>Uczenie z kontekstu (in-context learning, ICL) to nauczenie się nowego zadania z przykładów podanych w wejściu, bez zmiany wag. W BDH ma ono naturalne miejsce: przykłady zapisują się regułą Hebba do synaps ρ, a pytanie odczytuje je w kroku „odczyt z synaps”. Ten sam pomysł stoi za BDH-CQ (Engdahl i in., 2026, arXiv:2608.09888): przykłady z zadania aktualizują rekurencyjną pamięć S<sub>t</sub> = U(S<sub>t−1</sub>, przykład t), a model potem rozwiązuje zapytanie. Kodu BDH-CQ nie opublikowano, więc sprawdziliśmy ten mechanizm na publicznym BDH.</p>
+      <p><b>Zadanie.</b> Omniglot: 1623 znaki z 50 alfabetów, każdy narysowany przez 20 osób. Model dostaje kilka par „rysunek → etykieta” i ma podać etykietę nowego rysunku jednego ze znaków. Trenujemy na 30 alfabetach, testujemy na 20 innych, a etykiety są losowane od nowa w każdym epizodzie. Wagi nie mogą więc zapamiętać odpowiedzi: jedynym źródłem jest kontekst. Wszystkie modele mają ten sam koder obrazów i ok. 1,7 mln parametrów; GPT-2 koduje pozycję przez RoPE, tak jak BDH. Trening do 10 klas i do 5 przykładów na klasę, 30 tys. kroków, 3 ziarna, osobny dobór learning rate dla każdego wariantu.</p>
+      <p><b>Dwa układy tokenów.</b> „1 token”: obraz i etykieta w jednym tokenie; zapytanie odczytuje etykietę jednym krokiem, czyli wprost zapisem Hebba „ten obraz → ta etykieta”. „Osobne tokeny”: obraz, a po nim etykieta; model musi najpierw przenieść obraz do tokenu etykiety, a potem go odszukać, czyli zbudować dwuetapowy mechanizm wyszukiwania.</p>
+    </div>
+    <div class="tbl"><table class="diff">
+      <thead><tr><th>Trafność na nowych alfabetach, %</th><th>ProtoNet</th><th>BDH, 1 token</th><th>GPT-2, 1 token</th><th>BDH, osobne</th><th>GPT-2, osobne</th></tr></thead>
+      <tbody>
+        <tr><th>5 klas, 1 przykład</th><td>97,9</td><td>98,3</td><td>98,2</td><td>95,5</td><td>96,5</td></tr>
+        <tr><th>10 klas, 1 przykład</th><td>96,0</td><td>96,3</td><td>96,4</td><td>91,3</td><td>93,5</td></tr>
+        <tr><th>20 klas, 1 przykład (poza treningiem)</th><td>93,5</td><td>91,3</td><td>92,8</td><td>85,4</td><td>89,5</td></tr>
+        <tr><th>20 klas, 10 przykładów (poza treningiem, najdłuższe sekwencje)</th><td>98,7</td><td>95,0</td><td>92,7</td><td>61,4 ± 14</td><td>86,5</td></tr>
+        <tr><th>ICL powyżej 90% na walidacji od kroku</th><td>500</td><td>1500</td><td>1000</td><td>6500–8000</td><td>3000–3500</td></tr>
+        <tr><th>bez pamięci kontekstu (ablacja), 5 klas, 1 przykład</th><td>—</td><td>4,8</td><td>4,8</td><td>5,1</td><td>5,2</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout">
+      <b>Co wyszło</b>
+      <ul class="small" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:0.35rem">
+        <li><b>Synapsy ρ działają jako pamięć z kontekstu.</b> Przy jednym tokenie na przykład BDH dorównuje GPT-2 z uwagą softmax i ProtoNetowi: 96–99% w zakresie treningu. Poza nim różnice są małe i w obie strony.</li>
+        <li><b>Całe rozwiązanie siedzi w pamięci.</b> Po wyzerowaniu odczytu z ρ trafność spada do zgadywania (ok. 5% przy 20 etykietach), tak samo jak GPT-2 bez uwagi.</li>
+        <li><b>Dwuetapowe wyszukiwanie powstaje w BDH później.</b> Przy osobnych tokenach BDH przez ok. 1500 kroków tylko zgaduje, a potem nagle zaczyna uczyć się z kontekstu (GPT-2 od kroku 500). To nagłe pojawienie się zdolności, ale nie grokking: trening i walidacja rosną razem.</li>
+        <li><b>Długi kontekst znów jest słabością.</b> Przy 20 klasach × 10 przykładów (401 tokenów, 4× dłużej niż w treningu) trafność BDH z osobnymi tokenami spada z każdym kolejnym przykładem w kontekście (z 82% do 64%), a GPT-2 trzyma ok. 87%. To ten sam objaw co przy tekście: publiczny kod nie tłumi starych synaps, więc ρ się zaszumia.</li>
+        <li><b>ICL nie zanika</b> przy dłuższym treningu: trafność rośnie do końca 30 tys. kroków we wszystkich 15 przebiegach.</li>
+        <li><b>Zastrzeżenie:</b> dla BDH z osobnymi tokenami najlepszy learning rate (0,0005) wypadł na dolnym brzegu siatki, więc ten wariant mógł być niedostrojony; sprawdzenie mniejszych wartości trwa.</li>
+      </ul>
+    </div>
+  </section>
+
+
   <footer>
     <span>Źródła: A. Kosowski, P. Uznański, J. Chorowski, Z. Stamirowska, M. Bartoszkiewicz, <i>The Dragon Hatchling</i>, arXiv:2509.26507; kod github.com/pathwaycom/bdh; slajdy I. T. Podolaka (GMUM UJ, 2026).</span>
-    <span>Liczby z naszego eksperymentu: repozytorium bartSiwa/bdh_tests, gałąź bdh-experiments.</span>
+    <span>Liczby z naszych eksperymentów: repozytorium bartSiwa/bdh_tests, gałęzie bdh-experiments (CPU) i bdh-gpu (GPU, w tym ICL na Omniglot).</span>
   </footer>
 </div>
 
