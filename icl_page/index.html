@@ -58,6 +58,23 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white
 th:first-child,td:first-child{text-align:left}
 th{font-weight:500;color:var(--mut)}
 a{color:var(--ctx)}
+.olab{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:16px;margin-top:14px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tile{position:relative;width:var(--ts,52px);height:calc(var(--ts,52px) + 18px);border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.tile .im{width:var(--ts,52px);height:var(--ts,52px);background-repeat:no-repeat}
+.tile .lb{position:absolute;left:0;right:0;bottom:0;height:18px;font:700 13px "Schibsted Grotesk",sans-serif;text-align:center;line-height:18px;color:#141210;background:#efebe6}
+.tile.hot{outline:3px solid var(--ctx);outline-offset:-1px}
+.qbox{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.qtile{--ts:104px}
+.guess{display:flex;flex-wrap:wrap;gap:6px}
+.guess button{font:700 15px "Schibsted Grotesk",sans-serif;min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.guess button.right{background:var(--ok);border-color:var(--ok);color:#fff}
+.guess button.wrong{background:var(--ctx);border-color:var(--ctx);color:#fff}
+.tokens{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.tok{font:12px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:4px;border:1px solid var(--line);color:var(--mut)}
+.tok.l{color:var(--ink)}.tok.q{border-color:var(--ink);color:var(--ink)}
+.meas td.na{color:var(--mut)}
+@media(max-width:880px){.olab{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:880px){.lab{grid-template-columns:minmax(0,1fr)}.boardwrap{order:-1}.cards{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.answers{grid-template-columns:minmax(0,1fr)}.ans .v{font-size:28px}table{font-size:13px}th,td{padding:6px 4px}}
 </style>
@@ -100,6 +117,38 @@ a{color:var(--ctx)}
     </div>
   </div>
   <p class="hint" style="margin-top:8px">Model w laboratorium jest idealizowany: „z kontekstu” wybiera regułę zgodną z największą liczbą przykładów, „z wag” zna tylko to, jak często w treningu występowały zadania (128 znanych zadań, przy Zipfie z wykładnikiem 1,5). Prawdziwe modele uczą się obu rzeczy w przybliżeniu; nasze testy mierzą, w jakim stopniu.</p>
+</div>
+
+<div class="band">
+  <h2>Laboratorium: epizod Omniglota</h2>
+  <p class="hint">Rysunki ręcznie pisanych znaków z 20 alfabetów, których modele nie widziały w treningu (40 znaków po 11 rysunków różnych osób). W każdym epizodzie znaki dostają nowe, losowe etykiety A–T, więc etykieta nic nie znaczy poza epizodem: odpowiedź jest tylko w kontekście. Spróbuj sam, a potem zobacz, gdzie spojrzałaby pamięć.</p>
+  <div class="olab">
+    <div class="panel ctl">
+      <div><label class="t">Klasy w epizodzie (N)</label><div class="seg" id="oN" role="group" aria-label="Liczba klas">
+        <button data-v="2" aria-pressed="false">2</button><button data-v="5" aria-pressed="true">5</button><button data-v="10" aria-pressed="false">10</button><button data-v="20" aria-pressed="false">20</button></div></div>
+      <div><label class="t">Przykłady na klasę (K)</label><div class="seg" id="oK" role="group" aria-label="Liczba przykładów">
+        <button data-v="1" aria-pressed="true">1</button><button data-v="3" aria-pressed="false">3</button><button data-v="5" aria-pressed="false">5</button><button data-v="10" aria-pressed="false">10</button></div></div>
+      <div><label class="t">Układ tokenów</label><div class="seg" id="oL" role="group" aria-label="Układ tokenów">
+        <button data-v="pair" aria-pressed="true">osobne tokeny</button><button data-v="fused" aria-pressed="false">1 token na przykład</button></div></div>
+      <div><label class="t">Pamięć kontekstu</label><div class="seg" id="oA" role="group" aria-label="Ablacja">
+        <button data-v="on" aria-pressed="true">włączona</button><button data-v="off" aria-pressed="false">wyłączona (ablacja)</button></div></div>
+      <div class="row"><button class="btn main" id="oNew">Nowy epizod</button><span class="hint" id="oScore">Twój wynik: 0 z 0</span></div>
+      <div><label class="t">Sekwencja, którą dostaje model</label><div class="tokens" id="oTok"></div><p class="hint" id="oTokNote"></p></div>
+      <div><label class="t">Zmierzona trafność dla tego N i K (alfabety testowe, 3 ziarna)</label>
+        <div class="tbl"><table class="meas"><tbody id="oMeas"></tbody></table></div></div>
+    </div>
+    <div class="panel">
+      <label class="t">Kontekst: rysunki z etykietami (w kolejności z sekwencji)</label>
+      <div class="tiles" id="oCtx"></div>
+      <div class="qbox" style="margin-top:14px">
+        <div><label class="t">Zapytanie: nowy rysunek</label><div class="tile qtile"><div class="im" id="oQ"></div><div class="lb" id="oQl">?</div></div></div>
+        <div style="flex:1 1 220px"><label class="t">Twoja odpowiedź</label><div class="guess" id="oG"></div>
+          <p class="verdict" id="oV" style="margin-top:8px"></p></div>
+      </div>
+      <p class="hint" id="oMem"></p>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:8px">„Gdzie spojrzałaby pamięć” to przybliżenie: podobieństwo rozmytych pikseli zapytania do każdego rysunku w kontekście, a nie wyuczony model. Pokazuje ideę odczytu z pamięci: zapytanie trafia w najbardziej podobne przykłady i zabiera ich etykietę. Takie porównywanie pikseli trafia w ok. 65% epizodów z 5 klasami i 1 przykładem (sprawdziliśmy na tych 40 znakach); modele z wyuczonym koderem obrazu trafiają w 96–98% (tabela obok). Różnica to zasługa wyuczonych cech, a mechanizm odczytu jest ten sam.</p>
 </div>
 
 <div class="band">
@@ -240,5 +289,105 @@ $("next").onclick = () => { S.k = Math.min(12, S.k + 1); render(); };
 $("new").onclick = () => newSeq();
 const ro = new ResizeObserver(() => render()); ro.observe($("board").parentElement);
 newSeq();
+}
+</script>
+
+<img id="oSprite" src="omni_sprite.png" alt="" hidden>
+<script>
+{
+const META = {"tile": 40, "draw": 11, "chars": ["Angelic", "Angelic", "Atemayar Qelisayer", "Atemayar Qelisayer", "Atlantean", "Atlantean", "Aurek-Besh", "Aurek-Besh", "Avesta", "Avesta", "Ge ez", "Ge ez", "Glagolitic", "Glagolitic", "Gurmukhi", "Gurmukhi", "Kannada", "Kannada", "Keble", "Keble", "Malayalam", "Malayalam", "Manipuri", "Manipuri", "Mongolian", "Mongolian", "Old Church Slavonic (Cyrillic)", "Old Church Slavonic (Cyrillic)", "Oriya", "Oriya", "Sylheti", "Sylheti", "Syriac (Serto)", "Syriac (Serto)", "Tengwar", "Tengwar", "Tibetan", "Tibetan", "ULOG", "ULOG"]}, GRID = {"5x1": {"ProtoNet": 97.87, "BDH (1 token)": 98.31, "GPT-2 (1 token)": 98.19, "BDH (osobne tokeny)": 95.46, "GPT-2 (osobne tokeny)": 96.46}, "5x3": {"ProtoNet": 99.25, "BDH (1 token)": 99.36, "GPT-2 (1 token)": 99.31, "BDH (osobne tokeny)": 97.8, "GPT-2 (osobne tokeny)": 98.41}, "5x5": {"ProtoNet": 99.42, "BDH (1 token)": 99.46, "GPT-2 (1 token)": 99.34, "BDH (osobne tokeny)": 97.93, "GPT-2 (osobne tokeny)": 98.73}, "10x1": {"ProtoNet": 95.99, "BDH (1 token)": 96.31, "GPT-2 (1 token)": 96.36, "BDH (osobne tokeny)": 91.29, "GPT-2 (osobne tokeny)": 93.51}, "10x3": {"ProtoNet": 98.64, "BDH (1 token)": 98.47, "GPT-2 (1 token)": 98.49, "BDH (osobne tokeny)": 95.23, "GPT-2 (osobne tokeny)": 96.7}, "10x5": {"ProtoNet": 99.0, "BDH (1 token)": 98.74, "GPT-2 (1 token)": 98.84, "BDH (osobne tokeny)": 95.04, "GPT-2 (osobne tokeny)": 96.73}, "15x1": {"ProtoNet": 94.33, "BDH (1 token)": 94.01, "GPT-2 (1 token)": 94.56, "BDH (osobne tokeny)": 87.46, "GPT-2 (osobne tokeny)": 90.95}, "15x5": {"ProtoNet": 98.3, "BDH (1 token)": 97.18, "GPT-2 (1 token)": 97.13, "BDH (osobne tokeny)": 84.57, "GPT-2 (osobne tokeny)": 93.87}, "20x1": {"ProtoNet": 93.53, "BDH (1 token)": 91.3, "GPT-2 (1 token)": 92.83, "BDH (osobne tokeny)": 85.35, "GPT-2 (osobne tokeny)": 89.51}, "20x5": {"ProtoNet": 98.45, "BDH (1 token)": 95.02, "GPT-2 (1 token)": 94.19, "BDH (osobne tokeny)": 73.89, "GPT-2 (osobne tokeny)": 89.51}, "5x7": {"ProtoNet": 99.59, "BDH (1 token)": 99.54, "GPT-2 (1 token)": 99.56, "BDH (osobne tokeny)": 98.07, "GPT-2 (osobne tokeny)": 98.97}, "5x10": {"ProtoNet": 99.49, "BDH (1 token)": 99.53, "GPT-2 (1 token)": 99.5, "BDH (osobne tokeny)": 96.42, "GPT-2 (osobne tokeny)": 98.76}, "20x10": {"ProtoNet": 98.67, "BDH (1 token)": 95.02, "GPT-2 (1 token)": 92.66, "BDH (osobne tokeny)": 61.37, "GPT-2 (osobne tokeny)": 86.47}};
+const MODELS = ["ProtoNet", "BDH (1 token)", "GPT-2 (1 token)", "BDH (osobne tokeny)", "GPT-2 (osobne tokeny)"];
+const $ = (id) => document.getElementById(id);
+const T = META.tile, ND = META.draw, NC = META.chars.length, LAB = "ABCDEFGHIJKLMNOPQRST".split("");
+const O = {N: 5, K: 1, L: "pair", A: "on", ep: null, ok: 0, n: 0, answered: false};
+let feats = null;
+const ri = (n) => Math.floor(Math.random() * n);
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function img(el, c, d, size) {
+  el.style.backgroundImage = "url(omni_sprite.png)";
+  el.style.backgroundSize = `${ND * size}px ${NC * size}px`;
+  el.style.backgroundPosition = `-${d * size}px -${c * size}px`;
+}
+function features() {  // blurred, centred pixel vectors (10 x 10) for every drawing
+  const im = $("oSprite"), cv = document.createElement("canvas"); cv.width = ND * T; cv.height = NC * T;
+  const g = cv.getContext("2d"); g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, cv.width, cv.height).data;
+  const B = 10, s = T / B, F = [];
+  for (let c = 0; c < NC; c++) for (let d = 0; d < ND; d++) {
+    const v = new Float32Array(B * B);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) v[Math.floor(y / s) * B + Math.floor(x / s)] += (255 - px[((c * T + y) * cv.width + d * T + x) * 4]) / 255;
+    F.push(v);
+  }
+  const mean = new Float32Array(B * B); F.forEach((v) => v.forEach((a, i) => { mean[i] += a / F.length; }));
+  F.forEach((v) => { let n = 0; v.forEach((a, i) => { v[i] = a - mean[i]; n += v[i] ** 2; }); n = Math.sqrt(n) || 1; v.forEach((a, i) => { v[i] = a / n; }); });
+  return F;
+}
+function newEp() {
+  const chars = shuffle([...Array(NC).keys()]).slice(0, O.N), labels = shuffle(LAB.slice()).slice(0, O.N);
+  const ctx = [];
+  chars.forEach((c, i) => { const ds = shuffle([...Array(ND).keys()]); ds.slice(0, O.K).forEach((d) => ctx.push({c, d, l: labels[i]})); chars[i] = {c, l: labels[i], q: ds[O.K]}; });
+  shuffle(ctx);
+  const qi = ri(O.N);
+  O.ep = {ctx, chars, q: chars[qi]}; O.answered = false;
+  render();
+}
+function render() {
+  const ep = O.ep, size = O.N * O.K > 40 ? 40 : 52;
+  // context tiles
+  const box = $("oCtx"); box.innerHTML = ""; box.style.setProperty("--ts", size + "px");
+  const sims = feats && O.A === "on" ? ep.ctx.map((e) => { const a = feats[e.c * ND + e.d], b = feats[ep.q.c * ND + ep.q.q]; let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }) : null;
+  const top = sims ? sims.map((s, i) => [s, i]).sort((x, y) => y[0] - x[0]).slice(0, Math.max(1, O.K)).map((x) => x[1]) : [];
+  ep.ctx.forEach((e, i) => {
+    const t = document.createElement("div"); t.className = "tile" + (O.answered && top.includes(i) ? " hot" : "");
+    const im = document.createElement("div"); im.className = "im"; img(im, e.c, e.d, size); t.appendChild(im);
+    const lb = document.createElement("div"); lb.className = "lb"; lb.textContent = e.l; t.appendChild(lb); box.appendChild(t);
+  });
+  img($("oQ"), ep.q.c, ep.q.q, 104);
+  $("oQl").textContent = O.answered ? ep.q.l : "?";
+  // guess buttons
+  const G = $("oG"); G.innerHTML = "";
+  ep.chars.map((c) => c.l).sort().forEach((l) => {
+    const b = document.createElement("button"); b.textContent = l;
+    if (O.answered && l === ep.q.l) b.className = "right";
+    if (O.answered && l === O.my && l !== ep.q.l) b.className = "wrong";
+    b.onclick = () => { if (O.answered) return; O.my = l; O.answered = true; O.n++; if (l === ep.q.l) O.ok++; render(); };
+    G.appendChild(b);
+  });
+  $("oScore").textContent = `Twój wynik: ${O.ok} z ${O.n}`;
+  // what the memory would do
+  let mem;
+  if (O.A === "off") mem = "Pamięć wyłączona: model nie widzi kontekstu i zgaduje jedną z 20 etykiet (ok. 5%, tyle zmierzyliśmy w ablacji).";
+  else if (!feats) mem = "";
+  else {
+    const vote = {}; top.forEach((i) => { vote[ep.ctx[i].l] = (vote[ep.ctx[i].l] || 0) + Math.max(0, sims[i]); });
+    const pick = Object.keys(vote).sort((a, b) => vote[b] - vote[a])[0];
+    mem = O.answered ? `Pamięć (przybliżenie) najmocniej dopasowała ${top.length === 1 ? "obrazek obwiedziony" : "obwiedzione obrazki"} na czerwono i odpowiedziałaby „${pick}”: ${pick === ep.q.l ? "trafnie" : "błędnie"}.` : "Wybierz etykietę, a pokażę, które przykłady dopasowałaby pamięć.";
+  }
+  $("oV").textContent = O.answered ? (O.my === ep.q.l ? "Dobrze." : `Nie, to „${ep.q.l}”.`) : "";
+  $("oMem").textContent = mem;
+  // tokens
+  const toks = [];
+  ep.ctx.forEach((e) => { if (O.L === "pair") { toks.push(["obraz", ""]); toks.push([e.l, "l"]); } else toks.push(["obraz+" + e.l, "l"]); });
+  toks.push(["obraz ?", "q"]);
+  const show = toks.length > 41 ? toks.slice(0, 20).concat([["…", ""]], toks.slice(-20)) : toks;
+  $("oTok").innerHTML = show.map(([t, c]) => `<span class="tok ${c}">${t}</span>`).join("");
+  const n = toks.length, maxTrain = O.L === "pair" ? 101 : 60;
+  $("oTokNote").textContent = `${n} tokenów; w treningu najdłuższa sekwencja miała ${maxTrain}.` + (n > maxTrain ? " Ten epizod jest dłuższy niż wszystko, co model widział w treningu." : "");
+  // measured accuracy
+  const m = GRID[`${O.N}x${O.K}`];
+  $("oMeas").innerHTML = MODELS.map((k) => `<tr><td>${k}</td>${m && m[k] !== undefined ? `<td>${m[k].toFixed(1).replace(".", ",")}%</td>` : `<td class="na">nie mierzono</td>`}</tr>`).join("");
+}
+for (const [id, k] of [["oN", "N"], ["oK", "K"], ["oL", "L"], ["oA", "A"]]) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    O[k] = k === "N" || k === "K" ? +b.dataset.v : b.dataset.v;
+    if (k === "N" || k === "K") newEp(); else render();
+  });
+}
+$("oNew").onclick = newEp;
+const sp = $("oSprite");
+const ready = () => { try { feats = features(); } catch (err) { feats = null; } render(); };
+newEp();
+if (sp.complete && sp.naturalWidth) ready(); else sp.addEventListener("load", ready);
 }
 </script>
