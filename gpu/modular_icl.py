@@ -56,6 +56,10 @@ p.add_argument("--n_task", type=int, default=64)
 p.add_argument("--n_layer", type=int, default=2)
 p.add_argument("--p", type=int, default=29)
 p.add_argument("--K", type=int, default=32, help="examples per sequence")
+p.add_argument("--d", type=int, default=128, help="model width")
+p.add_argument("--mult", type=int, default=16, help="BDH neuron multiplier")
+p.add_argument("--precision", default="fp32", choices=["fp32", "amp"], help="amp: fp16 + loss scaling on Turing")
+p.add_argument("--n_ood", type=int, default=64, help="held-out (OOD) tasks")
 p.add_argument("--zipf", type=float, default=0.0)
 p.add_argument("--purity", type=float, default=1.0)
 p.add_argument("--nonbursty", type=float, default=0.0)
@@ -75,10 +79,10 @@ p.add_argument("--tag", default=None)
 p.add_argument("--out", default="modular")
 a = p.parse_args()
 a.tag = a.tag or f"{a.model}_t{a.n_task}_L{a.n_layer}_seed{a.seed}"
-common.set_precision("fp32")
+common.set_precision(a.precision)
 dev = device()
 seed_all(a.seed)
-P, K, D = a.p, a.K, 128
+P, K, D = a.p, a.K, a.d
 
 # ---------------- fixed splits ----------------
 g0 = torch.Generator().manual_seed(0)
@@ -87,13 +91,13 @@ perm = torch.randperm(P * P, generator=g0)
 n_hold = int(0.2 * P * P)
 pair_test, pair_train = pairs[perm[:n_hold]].to(dev), pairs[perm[n_hold:]].to(dev)
 tasks = pairs[torch.randperm(P * P, generator=g0)]          # (a, b) in a fixed random order
-tasks_ood = tasks[-64:].to(dev)
-assert a.n_task <= P * P - 64
+tasks_ood = tasks[-a.n_ood:].to(dev)
+assert a.n_task <= P * P - a.n_ood
 if a.sampler == "iid":
     tasks_pre = tasks[:a.n_task].to(dev)
 else:  # rectangular rule; one fixed sequence of rectangles (seed 0), so smaller task sets are prefixes of larger
     assert a.zipf == 0 and a.purity == 1 and a.nonbursty == 0 and a.n_task % 4 == 0
-    used, rect = {tuple(t) for t in tasks[-64:].tolist()}, []
+    used, rect = {tuple(t) for t in tasks[-a.n_ood:].tolist()}, []
     while len(rect) < a.n_task:
         a0, b0, da, db = torch.randint(0, P, (4,), generator=g0).tolist()
         if da == 0 or db == 0:
@@ -145,7 +149,7 @@ class Model(nn.Module):
         nn.init.normal_(self.emb.weight, std=0.02)
         self.in_ln = nn.LayerNorm(D, elementwise_affine=False, bias=False)
         if kind == "bdh":
-            self.core = BDHCode(bdh.BDHConfig(n_layer=n_layer, n_embd=D, n_head=4, mlp_internal_dim_multiplier=16,
+            self.core = BDHCode(bdh.BDHConfig(n_layer=n_layer, n_embd=D, n_head=4, mlp_internal_dim_multiplier=a.mult,
                                               dropout=0.0, vocab_size=P))
             self.core.embed, self.core.lm_head = None, None
         else:
@@ -160,8 +164,9 @@ class Model(nn.Module):
             self.core.set_ablate(on)
 
     def forward(self, tok):  # -> logits for z_i, read at the position of y_i: (B, K, P)
-        h = self.core.forward_embeds(self.in_ln(self.emb(tok)))
-        return self.head(h[:, 1::3])
+        with common.autocast(tok.device):
+            h = self.core.forward_embeds(self.in_ln(self.emb(tok)))
+            return self.head(h[:, 1::3]).float()
 
 
 def balanced_batch(step, gen):
@@ -266,7 +271,7 @@ for step in range(start, a.steps + 1):
         loss = 0.0
         for tk, zz, cl in zip(tok.chunk(a.accum), z.chunk(a.accum), clean.chunk(a.accum)):
             part = F.cross_entropy(model(tk)[cl], zz[cl]) * cl.sum() / clean.sum()
-            part.backward()
+            scaler.scale(part).backward()
             loss = loss + part.detach()
         opt_step(model, opt, scaler, 1.0)
     lv = loss.item()

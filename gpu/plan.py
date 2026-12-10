@@ -44,6 +44,7 @@ Modular arithmetic (grokking / ICL / data distribution), queues written by mod_p
   mod_e3     data distribution (Zipf, noisy, non-bursty), i.i.d. sampler (did not learn either)
   mod_e2s    E2 with the He et al. sampler: lr x wd scan, 512 tasks, depth 2, 20k steps
   mod_e2m    E2 main: 32 / 128 / 512 tasks x depth 2 / 4 at the best scan point (needs mod_e2s results)
+  mod_he     He et al. at their scale, GPT-2 only (width 512, batch 1024, 200k steps), depth 2 and 4
   icl_long   Omniglot BDH pair, 60k steps, 3 learning rates
 Edit the constants below to change budgets.
 """
@@ -330,7 +331,7 @@ def icl_phase(name):
 
 
 # ---------------- grokking, ICL on modular arithmetic, data distribution; long ICL run ----------------
-MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "icl_long")
+MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "mod_he", "icl_long")
 
 
 def mod_best(m):
@@ -389,6 +390,11 @@ def mod_phase(name):
                     L.append(f"python gpu/modular_icl.py --model {m} --n_task {n_task} --n_layer {depth} --steps 50000 "
                              f"--batch 512 {'--accum 2 ' if m == 'bdh' else ''}--lr {lr:g} --wd {wd:g} "
                              f"--out modular_he --tag {m}_t{n_task}_L{depth}")
+    elif name == "mod_he":  # replication of He et al. at their scale (GPT-2 width 512, batch 1024, 200k steps)
+        for depth in (2, 4):
+            L.append(f"python gpu/modular_icl.py --model gpt2 --d 512 --n_task 512 --n_layer {depth} --steps 200000 "
+                     f"--batch 1024 --accum {depth // 2} --lr 1.5e-4 --wd 2 --precision amp --eval_every 1000 "
+                     f"--out modular_he --tag he_gpt2_d512_L{depth}_t512")
     elif name == "icl_long":  # Omniglot, BDH pair: does a smaller lr catch up with a longer training?
         for lr in (5e-4, 2.5e-4, 1.25e-4):
             L.append(f"python gpu/train_icl.py --model bdh --layout pair --steps 60000 --lr {lr} --wd 0.1 "
