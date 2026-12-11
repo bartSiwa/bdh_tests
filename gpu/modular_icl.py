@@ -31,6 +31,8 @@ In-weights vs in-context probes (every run, during training and at the end):
                (chance = 1/29); at the end also on held-out inputs and, for the 10% most / 90% least frequent tasks
   ablation     the memory read (BDH rho / GPT-2 attention) switched off, on known (ID) and new (OOD) tasks
 
+Final weights are always saved to BDH_CKPT/modular/<tag>.pt (with the arguments needed to rebuild the model).
+
 usage: python gpu/modular_icl.py --model bdh --n_task 64 --n_layer 2 --steps 50000 --tag bdh_t64_L2
 """
 import argparse
@@ -230,6 +232,8 @@ st = res.load()
 if st:
     model.load_state_dict(st["model"])
     opt.load_state_dict(st["opt"])
+    if "scaler" in st:
+        scaler.load_state_dict(st["scaler"])
     set_rng_state(st["rng"], gen)
     log, start, run_loss, timer.total = st["log"], st["step"], st["run_loss"], st["train_time_s"]
     log.setdefault("resumed_at", []).append(start)
@@ -239,7 +243,7 @@ step = start
 for step in range(start, a.steps + 1):
     if res.due():
         res.save({"model": model.state_dict(), "opt": opt.state_dict(), "rng": rng_state(gen), "log": log,
-                  "step": step, "run_loss": run_loss, "train_time_s": timer.total})
+                  "step": step, "run_loss": run_loss, "train_time_s": timer.total, "scaler": scaler.state_dict()})
         if res.stop:
             sys.exit(0)
     if (step % a.eval_every == 0 or step == a.steps) and not (log["curve"] and log["curve"][-1]["step"] == step):
@@ -309,5 +313,7 @@ print(f"{a.tag} FINAL train {log['final']['train']['late']:.3f} ID {log['final']
       f"OOD {log['final']['ood']['late']:.3f} (peak {peak['ood']:.3f} @ {peak['step']}) "
       f"IWL {log['final']['iwl_train_pairs']:.3f} ablation OOD {log['final']['ood_ablation']:.3f} "
       f"ID {log['final']['id_ablation']:.3f} | {log['milestones']}", flush=True)
+os.makedirs(os.path.join(common.CKPT, "modular"), exist_ok=True)  # final weights, for later analysis
+torch.save({"model": model.state_dict(), "args": vars(a)}, os.path.join(common.CKPT, "modular", f"{a.tag}.pt"))
 save_json(log, a.out, f"{a.tag}.json")
 res.done()
