@@ -3,7 +3,8 @@
 When a checkpoint is written:
   * every `every_min` minutes of training (default 10), overwriting the previous one (one file per run),
   * when SLURM is about to stop the job (SIGTERM at the time limit / scancel, or SIGUSR1 from --signal),
-  * not at the end: a finished run deletes its checkpoint (final weights are saved separately with --save).
+  * at the end: finish() writes the full final state (weights, optimiser, loss scaler, RNG states, step, log) to
+    BDH_CKPT/final/<tag>.pt and removes the resume checkpoint, so a finished run can be inspected or extended.
 Starting the same command again (same --tag) continues from the checkpoint. Location: BDH_CKPT/resume/<tag>.pt
 """
 import os
@@ -48,7 +49,12 @@ class Resumer:
         self.last = time.time()
         print(f"checkpoint saved ({os.path.getsize(self.path) / 2**20:.0f} MB)", flush=True)
 
-    def done(self):
+    def finish(self, state):
+        final = os.path.join(CKPT, "final", os.path.basename(self.path))
+        os.makedirs(os.path.dirname(final), exist_ok=True)
+        torch.save(state, final + ".tmp")
+        os.replace(final + ".tmp", final)
+        print(f"final state saved to {final}", flush=True)
         if os.path.exists(self.path):
             os.remove(self.path)
 

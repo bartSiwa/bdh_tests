@@ -227,7 +227,8 @@ with torch.no_grad(), autocast(dev):
         model.stats = None
 print(f"{a.tag} FINAL {log['eval_set']} acc {acc:.4f}, {log['infer_img_per_s']:.0f} img/s", flush=True)
 save_json(log, a.out, f"{a.tag}.json")
-res.done()
+res.finish({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
+            "rng": rng_state(gen), "log": log, "step": step, "train_time_s": timer.total, "args": vars(a)})
 if a.save:
     os.makedirs(os.path.join(CKPT, "vision"), exist_ok=True)
     torch.save(model.state_dict(), os.path.join(CKPT, "vision", f"{a.tag}.pt"))

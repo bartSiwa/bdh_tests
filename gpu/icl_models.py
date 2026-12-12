@@ -9,12 +9,14 @@ proto: Prototypical Network with the same encoder (no sequence model): the query
 mean of the context drawings. A reference for what a good feature extractor alone achieves.
 """
 import math
+from contextlib import nullcontext
 import os
 import sys
 
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.nn.attention import SDPBackend, sdpa_kernel
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lm_models import BDHCode, bdh  # noqa: E402  (lm_models puts the repo root on the path)
@@ -65,8 +67,10 @@ class RoPEBlock(nn.Module):
         if self.ablate:  # ablation: each position attends only to itself (no information from the context)
             y = v
         else:
-            y = F.scaled_dot_product_attention(q, k, v, is_causal=True,
-                                               dropout_p=self.dropout if self.training else 0.0)
+            with sdpa_kernel(SDPBackend.MATH) if torch.are_deterministic_algorithms_enabled() else nullcontext():
+                # the fused (memory-efficient) attention backward is not deterministic on CUDA
+                y = F.scaled_dot_product_attention(q, k, v, is_causal=True,
+                                                   dropout_p=self.dropout if self.training else 0.0)
         x = x + self.drop(self.proj(y.transpose(1, 2).reshape(B, T, D)))
         return x + self.drop(self.fc2(F.gelu(self.fc(self.ln2(x)))))
 

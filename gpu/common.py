@@ -5,6 +5,7 @@ import math
 import os
 import random
 import subprocess
+import sys
 import time
 
 import numpy as np
@@ -32,6 +33,7 @@ def device():
     return torch.device("cpu")
 
 
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # deterministic cuBLAS (set before CUDA starts)
 PRECISION = os.environ.get("BDH_PRECISION", "auto")  # auto | fp32 (set by --precision in the train scripts)
 
 
@@ -74,10 +76,15 @@ def opt_step(model, opt, scaler, clip):
 
 
 def seed_all(s):
+    """Seeds every generator and switches PyTorch to deterministic kernels, so that a run is repeatable and a
+    resumed run continues exactly as an uninterrupted one would (same hardware and software)."""
     random.seed(s)
     np.random.seed(s)
     torch.manual_seed(s)
     torch.cuda.manual_seed_all(s)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.use_deterministic_algorithms(True, warn_only=True)
 
 
 def lr_at(step, total, lr, warmup, min_ratio=0.1):
@@ -100,8 +107,19 @@ def git_rev():
         return None
 
 
+def git_dirty():
+    try:
+        out = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"],
+                                      stderr=subprocess.DEVNULL).decode()
+        return bool(out.strip())
+    except Exception:
+        return None
+
+
 def env_info(dev):
-    info = {"torch": torch.__version__, "device": str(dev), "git": git_rev(), "host": os.uname().nodename}
+    info = {"torch": torch.__version__, "cuda": torch.version.cuda, "cudnn": torch.backends.cudnn.version(),
+            "device": str(dev), "git": git_rev(), "git_dirty": git_dirty(), "host": os.uname().nodename,
+            "argv": sys.argv, "deterministic": torch.are_deterministic_algorithms_enabled()}
     if dev.type == "cuda":
         info["gpu"] = torch.cuda.get_device_name()
     return info

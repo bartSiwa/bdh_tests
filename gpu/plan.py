@@ -45,7 +45,6 @@ Modular arithmetic (grokking / ICL / data distribution), queues written by mod_p
   mod_e2s    E2 with the He et al. sampler: lr x wd scan, 512 tasks, depth 2, 20k steps
   mod_e2m    E2 main: 32 / 128 / 512 tasks x depth 2 / 4 at the best scan point (needs mod_e2s results)
   mod_he     He et al. at their scale, GPT-2 only (width 512, batch 1024, 200k steps), depth 2 and 4
-  mod_bdh_time  400-step timing of two BDH sizes for mod_bdh (QoS test)
   mod_bdh    BDH at the mod_he scale, depth 4, 512 tasks, 200k steps, lr 1.5e-4 and 5e-4
   icl_long   Omniglot BDH pair, 60k steps, 3 learning rates
 Edit the constants below to change budgets.
@@ -333,10 +332,10 @@ def icl_phase(name):
 
 
 # ---------------- grokking, ICL on modular arithmetic, data distribution; long ICL run ----------------
-MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "mod_he", "mod_bdh_time", "mod_bdh", "icl_long")
+MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "mod_he", "mod_bdh", "icl_long")
 
 
-BDH_D, BDH_MULT = 256, 16  # BDH size for mod_bdh: chosen after mod_bdh_time
+BDH_D, BDH_MULT = 256, 16  # BDH size for mod_bdh
 
 
 def mod_best(m):
@@ -400,11 +399,6 @@ def mod_phase(name):
             L.append(f"python gpu/modular_icl.py --model gpt2 --d 512 --n_task 512 --n_layer {depth} --steps 200000 "
                      f"--batch 1024 --accum {depth // 2} --lr 1.5e-4 --wd 2 --precision amp --eval_every 1000 "
                      f"--out modular_he --tag he_gpt2_d512_L{depth}_t512")
-    elif name == "mod_bdh_time":  # 400-step timing / memory runs of the BDH candidates for mod_bdh (QoS test)
-        for d, mult in ((256, 16), (512, 8)):
-            L.append(f"python gpu/modular_icl.py --model bdh --d {d} --mult {mult} --n_task 512 --n_layer 4 --steps 400 "
-                     f"--batch 1024 --accum 4 --lr 1.5e-4 --wd 2 --precision amp --eval_every 200 --eval_seqs 128 "
-                     f"--out modular_he_time --tag time_bdh_d{d}_m{mult}_L4")
     elif name == "mod_bdh":  # BDH at the scale where GPT-2 learned ICL (mod_he); two learning rates
         for lr in (1.5e-4, 5e-4):
             L.append(f"python gpu/modular_icl.py --model bdh --d {BDH_D} --mult {BDH_MULT} --n_task 512 --n_layer 4 "

@@ -204,7 +204,9 @@ if not diverged:
     print(f"{a.tag} FINAL val {log['final_val']:.4f} ({log['final_val_bpb']:.3f} bpb) "
           f"test {log['final_test_bpb']:.3f} bpb, {log['tokens_per_s'] / 1e3:.0f}k tok/s", flush=True)
 save_json(log, a.out, f"{a.tag}.json")
-res.done()
+res.finish({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
+            "rng": rng_state(gen), "log": log, "step": step, "run_loss": run_loss, "train_time_s": timer.total,
+            "args": vars(a)})
 if a.save:
     os.makedirs(os.path.join(CKPT, "lm"), exist_ok=True)
     torch.save(model.state_dict(), os.path.join(CKPT, "lm", f"{a.tag}.pt"))

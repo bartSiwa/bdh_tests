@@ -206,7 +206,9 @@ if a.full_eval:
         log["sparsity"] = model.core.stats
         model.core.stats = None
 save_json(log, a.out, f"{a.tag}.json")
-res.done()
+res.finish({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
+            "rng": rng_state(gen_nk, gen_ep), "log": log, "step": step, "run_loss": run_loss,
+            "train_time_s": timer.total, "args": vars(a)})
 if a.save:
     os.makedirs(os.path.join(CKPT, "icl"), exist_ok=True)
     torch.save(model.state_dict(), os.path.join(CKPT, "icl", f"{a.tag}.pt"))
