@@ -46,6 +46,7 @@ Modular arithmetic (grokking / ICL / data distribution), queues written by mod_p
   mod_e2m    E2 main: 32 / 128 / 512 tasks x depth 2 / 4 at the best scan point (needs mod_e2s results)
   mod_he     He et al. at their scale, GPT-2 only (width 512, batch 1024, 200k steps), depth 2 and 4
   mod_bdh    BDH at the mod_he scale, depth 4, 512 tasks, 200k steps, lr 1.5e-4 and 5e-4
+  comp       weights vs context (compose_icl.py): variants A (named + and x) / B, GPT-2 and BDH (2 learning rates)
   icl_long   Omniglot BDH pair, 60k steps, 3 learning rates
 Edit the constants below to change budgets.
 """
@@ -332,7 +333,7 @@ def icl_phase(name):
 
 
 # ---------------- grokking, ICL on modular arithmetic, data distribution; long ICL run ----------------
-MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "mod_he", "mod_bdh", "icl_long")
+MOD = ("grok_e1", "mod_e2", "mod_e3", "mod_e2s", "mod_e2m", "mod_he", "mod_bdh", "comp", "icl_long")
 
 
 BDH_D, BDH_MULT = 256, 16  # BDH size for mod_bdh
@@ -404,6 +405,14 @@ def mod_phase(name):
             L.append(f"python gpu/modular_icl.py --model bdh --d {BDH_D} --mult {BDH_MULT} --n_task 512 --n_layer 4 "
                      f"--steps 200000 --batch 1024 --accum 4 --lr {lr:g} --wd 2 --precision amp --eval_every 1000 "
                      f"--out modular_he --tag he_bdh_d{BDH_D}_m{BDH_MULT}_L4_t512_lr{lr:g}")
+    elif name == "comp":  # weights vs context: named + / x and rules alpha*(x+y) + beta*x*y inferred from examples
+        for v in ("A", "B"):
+            L.append(f"python gpu/compose_icl.py --model gpt2 --variant {v} --d 512 --n_layer 4 --accum 2 "
+                     f"--lr 1.5e-4 --tag gpt2_d512_L4_{v}")
+        for lr in (1.5e-4, 5e-4):
+            for v in ("A", "B"):
+                L.append(f"python gpu/compose_icl.py --model bdh --variant {v} --d {BDH_D} --mult {BDH_MULT} --n_layer 4 "
+                         f"--accum 4 --ckpt_layers --lr {lr:g} --tag bdh_d{BDH_D}_m{BDH_MULT}_L4_{v}_lr{lr:g}")
     elif name == "icl_long":  # Omniglot, BDH pair: does a smaller lr catch up with a longer training?
         for lr in (5e-4, 2.5e-4, 1.25e-4):
             L.append(f"python gpu/train_icl.py --model bdh --layout pair --steps 60000 --lr {lr} --wd 0.1 "

@@ -5,7 +5,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_OUT = {"grokking.py": "grok", "train_vision.py": "vision", "train_lm.py": "lm", "modular_icl.py": "modular",
-               "train_icl.py": "icl"}
+               "train_icl.py": "icl", "compose_icl.py": "compose"}
 for line in open(sys.argv[1]):
     line = line.strip()
     if not line or line.startswith("#"):
