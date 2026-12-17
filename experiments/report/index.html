@@ -109,6 +109,43 @@
       <p class="muted">5000 epizodów na warunek, średnia z 3 ziaren (± odchylenie, gdy przekracza 1 punkt). Wyróżnione kolorem: najlepszy model sekwencyjny w wierszu. Trening obejmował do 10 klas i do 5 przykładów na klasę.</p></div>
   </section>
 
+  <section id="modular">
+    <h2>Grokking i uczenie z kontekstu na arytmetyce modularnej</h2>
+    <p>Grokking: model uczy się działania (x + y) mod 97 z 30% wszystkich par i najpierw tylko je zapamiętuje, a na parach, których nie widział, dopiero po pewnym czasie nagle zaczyna liczyć poprawnie. BDH i GPT-2 mają po ok. 0,8 mln parametrów, 2 warstwy, AdamW z weight decay 1.</p>
+    <div class="grid2">
+      <div class="card"><h3>BDH zaczyna uogólniać później niż GPT-2, a bez weight decay wcale</h3>
+        <div class="chart" data-draw="grok-val" data-source="grok_curves"></div>
+        <p class="muted">Trafność na parach spoza treningu, 30% par w treningu, ziarno 1. Na parach treningowych oba modele mają 100% już po kilkuset krokach. Przebiegi z weight decay kończą się 5000 kroków po osiągnięciu 99%; bez weight decay pokazano pierwsze 10 tys. z 50 tys. kroków (BDH dochodzi do 21%, GPT-2 powoli do 97%).</p></div>
+      <div class="card"><h3>W momencie grokkingu BDH robi się wyraźnie rzadszy</h3>
+        <div class="chart" data-draw="grok-sparse" data-source="grok_curves"></div>
+        <p class="muted">Odsetek aktywnych neuronów x·y w BDH (średnia z 2 warstw) przy tych samych przebiegach. Spadek przypada na skok trafności z wykresu obok; bez weight decay rzadkość zostaje na poziomie ok. 9–14%.</p></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Norma wag BDH spada przy grokkingu, w GPT-2 rośnie</h3>
+        <div class="chart" data-draw="grok-norm" data-source="grok_curves"></div>
+        <p class="muted">Pierwiastek z sumy kwadratów wszystkich wag, 30% par, z weight decay.</p></div>
+      <div class="card"><h3>Kiedy modele osiągają 99%</h3>
+        <div class="tbl"><table data-source="grok_summary">
+          <thead><tr><th>Model</th><th>Pary w treningu, %</th><th>Ziarna</th><th>Krok: trening 99%</th><th>Krok: nowe pary 99%</th><th>Opóźnienie</th></tr></thead>
+          <tbody data-draw="grok-table"></tbody></table></div>
+        <p class="muted">Średnia z ziaren. „Nie osiągnął”: w ciągu 50 tys. kroków.</p></div>
+    </div>
+    <p>Uczenie z kontekstu (wg He i in., arXiv:2406.02550): zadania z = a·x + b·y mod 29, 512 zadań w treningu, w sekwencji 32 przykłady jednego zadania bez informacji, które to zadanie. Test na 64 zadaniach, których model nigdy nie widział, i na parach (x, y) spoza treningu. GPT-2 z RoPE, szerokość 512, 200 tys. kroków, batch 1024. W mniejszej skali (szerokość 128, 50 tys. kroków) ani GPT-2, ani BDH nie wyszły z płaskiej straty. BDH w tej skali jest w trakcie liczenia.</p>
+    <div class="grid2">
+      <div class="card"><h3>Uczenie z kontekstu pojawia się skokowo, w głębszym modelu ok. 3 razy wcześniej</h3>
+        <div class="chart" data-draw="modhe-curve" data-source="modhe_curves"></div>
+        <p class="muted">Trafność na zadaniach, których model nie widział (średnia z pozycji 16–31 w sekwencji), mierzona co 1000 kroków. Na znanych zadaniach trafność jest prawie taka sama, więc model liczy regułę z przykładów, a nie rozpoznaje zapamiętanych zadań.</p></div>
+      <div class="card"><h3>Im więcej przykładów w kontekście, tym lepiej</h3>
+        <div class="chart" data-draw="modhe-bypos" data-source="modhe_bypos"></div>
+        <p class="muted">Po treningu: trafność na nowych zadaniach w zależności od liczby wcześniejszych przykładów w sekwencji. Bez przykładu zadania nie da się odgadnąć (poziom losowy to 3,4%); już dwa przykłady zwykle wyznaczają (a, b) jednoznacznie, a model wciąż zbiera informację po 30.</p></div>
+    </div>
+    <div class="card"><h3>Wyniki po 200 tys. kroków, %</h3>
+      <div class="tbl"><table data-source="modhe_final">
+        <thead><tr><th>Model</th><th>Parametry, mln</th><th>Znane zadania, wejścia z treningu</th><th>Znane zadania, nowe wejścia</th><th>Nowe zadania</th><th>Kontekst z innego zadania</th><th>Bez uwagi</th><th>Krok: nowe zadania 50%</th><th>Trening, h</th></tr></thead>
+        <tbody data-draw="modhe-table"></tbody></table></div>
+      <p class="muted">„Kontekst z innego zadania” i „Bez uwagi” spadają do poziomu losowego: bez właściwych przykładów model nie zna odpowiedzi. 2080 Ti, jedno ziarno.</p></div>
+  </section>
+
   <section id="what">
     <h2>Czym jest BDH</h2>
     <div class="grid2">
@@ -542,5 +579,49 @@
     const grps = [...new Set(rows.map((r) => r.grp))];
     window.bdhBars(el, rows, cats, grps, {aria: 'Odsetek aktywnych neuronów x·y w każdej warstwie BDH, tekst i obrazy', yfmt: (v) => v + '%', vfmt: (v) => window.bdhNumPL(v, 1) + '%', catfmt: (c) => 'warstwa ' + c, catname: 'Warstwa', vname: 'Aktywne x·y'});
   });
+})();
+</script>
+
+<script>
+(function () {
+  const C = (i) => dash.colors[i % dash.colors.length];
+  const col = {'BDH': window.bdhColor('BDH'), 'GPT-2': window.bdhColor('GPT-2'), 'BDH bez weight decay': C(2), 'GPT-2 bez weight decay': C(3), 'GPT-2, 2 warstwy': C(2), 'GPT-2, 4 warstwy': window.bdhColor('GPT-2')};
+  const colorOf = (n) => col[n] || C(4);
+  const kfmt = (v) => v >= 1000 ? window.bdhNumPL(v / 1000, 0) + ' tys.' : window.bdhNumPL(v, 0);
+  const pct = (v) => window.bdhNumPL(v, 0) + '%';
+  const grok = (filter, field) => (el) => {
+    const d = dash.data('grok_curves'); if (!window.bdhStatus(el, d)) return;
+    const rows = d.data.filter((r) => +r.frac === 0.3 && filter(r) && r[field] !== null && r[field] !== '');
+    return window.bdhGroup(rows, 'model', 'step', field);
+  };
+  dash.draw('grok-val', (el) => {
+    const s = grok(() => true, 'val_acc')(el); if (!s) return;
+    window.bdhLine(el, s, {aria: 'Trafność na parach spoza treningu w funkcji kroku: BDH i GPT-2, z weight decay i bez', xname: 'Krok', yname: 'Trafność', yfmt: pct, xfmt: kfmt, colorOf});
+  });
+  dash.draw('grok-sparse', (el) => {
+    const s = grok((r) => r.model.startsWith('BDH'), 'xy_active')(el); if (!s) return;
+    window.bdhLine(el, s, {aria: 'Odsetek aktywnych neuronów x·y w BDH w funkcji kroku, z weight decay i bez', xname: 'Krok', yname: 'Aktywne x·y', yfmt: (v) => window.bdhNumPL(v, 0) + '%', xfmt: kfmt, colorOf});
+  });
+  dash.draw('grok-norm', (el) => {
+    const s = grok((r) => !r.model.includes('bez'), 'param_norm')(el); if (!s) return;
+    window.bdhLine(el, s, {aria: 'Norma wag w funkcji kroku: BDH i GPT-2 z weight decay', xname: 'Krok', yname: 'Norma wag', yfmt: (v) => window.bdhNumPL(v, 0), xfmt: kfmt, colorOf});
+  });
+  const table = (src, n, cells) => (tb) => {
+    const d = dash.data(src); tb.replaceChildren();
+    if (d.status !== 'ok') { if (d.status === 'error') { const tr = tb.insertRow(); const c = tr.insertCell(); c.colSpan = n; c.className = 'err'; c.textContent = 'Nie udało się wczytać wyników.'; } return; }
+    d.data.forEach((r) => { const tr = tb.insertRow(); cells(r).forEach((v) => { tr.insertCell().textContent = v; }); });
+  };
+  const step = (v) => v === null || v === '' ? 'nie osiągnął' : window.bdhNumPL(+v, 0);
+  dash.draw('grok-table', table('grok_summary', 6, (r) => [r.model, r.frac_pct, r.seeds, step(r.step_train99), step(r.step_val99), r.gap === null || r.gap === '' ? '—' : window.bdhNumPL(+r.gap, 0)]));
+  dash.draw('modhe-curve', (el) => {
+    const d = dash.data('modhe_curves'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'step', 'ood'), {aria: 'Trafność na nowych zadaniach w funkcji kroku: GPT-2 z 2 i 4 warstwami', xname: 'Krok', yname: 'Trafność', yfmt: pct, xfmt: kfmt, colorOf});
+  });
+  dash.draw('modhe-bypos', (el) => {
+    const d = dash.data('modhe_bypos'); if (!window.bdhStatus(el, d)) return;
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'earlier_examples', 'ood'), {aria: 'Trafność na nowych zadaniach w zależności od liczby wcześniejszych przykładów', xname: 'Wcześniejsze przykłady', yname: 'Trafność', yfmt: pct, colorOf});
+  });
+  const p1 = (v) => window.bdhNumPL(+v, 1);
+  dash.draw('modhe-table', table('modhe_final', 9, (r) => [r.model, window.bdhNumPL(+r.params / 1e6, 1), p1(r.train), p1(r.id), p1(r.ood), p1(r.iwl), p1(r.ood_ablation), step(r.step_ood50), p1(r.train_h)]));
 })();
 </script>

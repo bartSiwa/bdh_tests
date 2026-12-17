@@ -1,0 +1,3 @@
+model,layers,params,train,id,ood,iwl,ood_ablation,step_ood50,train_h
+"GPT-2, 2 warstwy",2,6335517,47.3,50.5,48.0,3.8,3.1,,10.1
+"GPT-2, 4 warstwy",4,12640285,75.6,77.2,76.5,4.7,4.0,57000,21.2
