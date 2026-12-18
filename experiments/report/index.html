@@ -398,7 +398,7 @@
   dash.draw('g-vviteq', one('gpu_vision_final', 'model=ViT (czas BDH)', 'test_acc', 1));
   dash.draw('gpu-tok', (el) => {
     const d = dash.data('gpu_text_curves'); if (!window.bdhStatus(el, d)) return;
-    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'mtokens', 'val_bpb').filter((s) => s.name !== 'GPT-2 (czas BDH)'), {aria: 'Strata walidacyjna w bitach na bajt w funkcji przeczytanych bajtów: BDH, GPT-2, BDH Eq. (8)', xname: 'Mln bajtów', yname: 'Bity / bajt', xfmt: (v) => window.bdhNumPL(v, 0)});
+    window.bdhLine(el, window.bdhGroup(d.data, 'model', 'mtokens', 'val_bpb').filter((s) => ['BDH', 'GPT-2', 'BDH Eq. (8)'].includes(s.name)), {aria: 'Strata walidacyjna w bitach na bajt w funkcji przeczytanych bajtów: BDH, GPT-2, BDH Eq. (8)', xname: 'Mln bajtów', yname: 'Bity / bajt', xfmt: (v) => window.bdhNumPL(v, 0)});
   });
   dash.draw('gpu-time', (el) => {
     const d = dash.data('gpu_text_curves'); if (!window.bdhStatus(el, d)) return;
