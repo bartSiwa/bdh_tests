@@ -317,7 +317,7 @@
     });
     if (!narrow) {
       const labels = series.map((s) => ({name: s.name, y: y(s.pts[s.pts.length - 1].y), x: x(s.pts[s.pts.length - 1].x)})).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 16) labels[i].y = labels[i - 1].y + 16;
       labels.forEach((l) => svg.append('text').attr('x', l.x + 6).attr('y', l.y + 4).text(l.name).style('fill', color(l.name)));
     } else {
       const lg = d3.select(el).append('div').attr('class', 'muted').style('display', 'flex').style('flex-wrap', 'wrap').style('gap', '4px 12px');
