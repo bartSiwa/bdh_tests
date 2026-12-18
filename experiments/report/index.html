@@ -317,9 +317,13 @@
     });
     if (!narrow) {
       const labels = series.map((s) => ({name: s.name, y: y(s.pts[s.pts.length - 1].y), x: x(s.pts[s.pts.length - 1].x)})).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 16) labels[i].y = labels[i - 1].y + 16;
-      const over = labels.length ? labels[labels.length - 1].y - (H - m.b - 6) : 0;
-      if (over > 0) labels.forEach((l) => { l.y -= over; });
+      const groups = [];  // labels whose line ends are close in x can collide; space each such group apart
+      labels.forEach((l) => { const g = groups.find((g) => Math.abs(g[0].x - l.x) < 120); if (g) g.push(l); else groups.push([l]); });
+      groups.forEach((g) => {
+        for (let i = 1; i < g.length; i++) if (g[i].y - g[i - 1].y < 16) g[i].y = g[i - 1].y + 16;
+        const lim = H - m.b - 6;
+        if (g[g.length - 1].y > lim) { g[g.length - 1].y = lim; for (let i = g.length - 2; i >= 0; i--) if (g[i + 1].y - g[i].y < 16) g[i].y = g[i + 1].y - 16; }
+      });
       labels.forEach((l) => svg.append('text').attr('x', l.x + 6).attr('y', l.y + 4).text(l.name).style('fill', color(l.name)));
     } else {
       const lg = d3.select(el).append('div').attr('class', 'muted').style('display', 'flex').style('flex-wrap', 'wrap').style('gap', '4px 12px');
