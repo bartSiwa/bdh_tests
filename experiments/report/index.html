@@ -39,9 +39,7 @@
   <header id="intro" style="display:flex;flex-direction:column;gap:var(--cds-gap-sm)">
     <h1>BDH kontra Transformery</h1>
     <p class="lead">Na GPU, z hiperparametrami dobranymi osobno dla każdego modelu i 3 ziarnami, BDH ma na TinyStories <span class="num" data-draw="g-bdh" data-source="gpu_text_final" data-field="test_bpb" data-where="model=BDH">—</span> bita na bajt wobec <span class="num" data-draw="g-gpt" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2">—</span> dla GPT-2, a GPT-2 trenowany tyle samo czasu co BDH, nawet z najlepszym sprawdzonym learning rate, dochodzi do <span class="num" data-draw="g-gpteq" data-source="gpu_text_final" data-field="test_bpb" data-where="model=GPT-2 (czas BDH; lr 2·10⁻³)">—</span>. Na CIFAR-10 jest remis: BDH-Vision <span class="num" data-draw="g-vbdh" data-source="gpu_vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>%, ViT <span class="num" data-draw="g-vvit" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT">—</span>%, a ViT z tym samym czasem co BDH-Vision ma <span class="num" data-draw="g-vviteq" data-source="gpu_vision_final" data-field="test_acc" data-where="model=ViT (czas BDH)">—</span>%.</p>
-    <p class="muted">Niżej, w sekcjach o CPU: krótsze treningi z jednym ziarnem.</p>
-    <p class="lead" style="font-size:var(--cds-font-size-body)">Na CPU, przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
-    <p class="muted">Modele o równej liczbie parametrów, trenowane od zera na tym samym CPU (4 rdzenie, bf16), jedno ziarno losowe. Kod BDH: github.com/pathwaycom/bdh. Praca: Kosowski i in., arXiv:2509.26507.</p>
+    <p class="muted">Kod BDH: github.com/pathwaycom/bdh. Praca: Kosowski i in., arXiv:2509.26507. Wcześniejsze, krótsze eksperymenty na CPU są na końcu strony, w rozwijanym bloku.</p>
   </header>
 
   <section id="gpu">
@@ -155,6 +153,11 @@
     </div>
   </section>
 
+  <details id="cpu">
+    <summary>Wcześniejsze eksperymenty na CPU: krótsze treningi, jedno ziarno</summary>
+    <div>
+    <p>Pierwsza wersja porównania, zanim był dostęp do GPU. Modele o równej liczbie parametrów, trenowane od zera na tym samym CPU (4 rdzenie, bf16), jedno ziarno losowe, wspólne hiperparametry. Wyniki GPU wyżej są dokładniejsze; tu zostają m.in. LSTM, koszt generacji i pamięci, rzadkość według warstwy oraz pierwsze porównanie z równaniem (8).</p>
+    <p>Na CPU, przy tej samej liczbie tokenów BDH osiąga stratę <span class="num" data-draw="v-bdh" data-source="lang_final" data-field="val_loss" data-where="model=BDH">—</span> wobec <span class="num" data-draw="v-gpt" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2">—</span> dla GPT-2, ale GPT-2 trenowany tyle samo czasu co BDH schodzi do <span class="num" data-draw="v-gpteq" data-source="lang_final" data-field="val_loss" data-where="model=GPT-2 (czas BDH)">—</span>. Na obrazach BDH-Vision ma <span class="num" data-draw="a-bdh" data-source="vision_final" data-field="test_acc" data-where="model=BDH-Vision">—</span>% trafności wobec <span class="num" data-draw="a-vit" data-source="vision_final" data-field="test_acc" data-where="model=ViT">—</span>% dla ViT.</p>
   <section id="text">
     <h2>Tekst: Tiny Shakespeare, model bajtowy</h2>
     <p>Strata walidacyjna to średnia entropia krzyżowa w natach na bajt. Im niższa, tym lepiej.</p>
@@ -240,6 +243,8 @@
         <tbody data-draw="eq8-table"></tbody></table></div>
       <p class="muted">Wersja z pracy trenuje się, ale jest wyraźnie gorsza. Na kontekście 1024–2048 bajtów obie psują się tak samo (strata ok. 3,1), bo żadna nie ma tłumienia starych synaps. Hiperparametry dobrano pod <code>bdh.py</code>, więc wariant z pracy mógłby zyskać na własnym strojeniu.</p></div>
   </section>
+    </div>
+  </details>
 
   <details id="method">
     <summary>Metoda i ograniczenia</summary>
